@@ -11,6 +11,8 @@ import { Bake } from './Bake';
 import { bladeSection } from './Loads';
 import { Lat } from './Sany';
 import { Box, Cyl, M, useCanvasTexture } from './parts';
+import { SITE_TREES } from './siteTrees';
+import { LeafTrees } from './treeKit';
 
 const S = {
   steel: new THREE.MeshStandardMaterial({ color: '#4d5a66', metalness: 0.55, roughness: 0.5 }),
@@ -494,19 +496,6 @@ function PowerLine() {
 }
 
 function Surroundings() {
-  const trees: [number, number, number][] = [];
-  const J = JIB_LAYDOWN;
-  // keep the wind boom's assembly strip clear of trees
-  const inStrip = (x: number, z: number) => {
-    const t = (x - J.x) * J.dx + (z - J.z) * J.dz;
-    const off = Math.abs((x - J.x) * J.dz - (z - J.z) * J.dx);
-    return t > 0 && t < J.from + J.len + 6 && off < J.w + 5;
-  };
-  for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * Math.PI * 2;
-    const t: [number, number, number] = [Math.cos(a) * (85 + (i % 3) * 6), 4 + (i % 4), Math.sin(a) * (80 + (i % 5) * 5)];
-    if (!inStrip(t[0], t[2])) trees.push(t);
-  }
   const westPosts = Array.from({ length: 32 }, (_, i) => -62 + i * 4).filter((z) => z <= GATE_W.z0 || z >= GATE_W.z1);
   return (
     <group>
@@ -532,22 +521,18 @@ function Surroundings() {
       {[GATE_W.z0, GATE_W.z1].map((z) => (
         <Cyl key={`g${z}`} r={0.12} l={2.6} m={M.hookYellow} seg={10} position={[-70, 1.3, z]} />
       ))}
-      {trees.map(([x, h, z], i) => (
-        <group key={i} position={[x, 0, z]}>
-          <Cyl r={0.3} l={h} m={S.wood} position={[0, h / 2, 0]} seg={6} />
-          <mesh position={[0, h + 1.5, 0]} material={S.leaf}>
-            <icosahedronGeometry args={[2.6, 0]} />
-          </mesh>
-        </group>
-      ))}
     </group>
   );
 }
+
+/** The site's trees, leafy like the world's; in the Traknus World the world draws them (they show from afar). */
+const TREES = SITE_TREES.map(([x, h, z], i) => ({ x, z, h: 0, s: h / 4.6, r: i * 2.39 }));
 
 export function Site() {
   return (
     <group>
       <Ground />
+      {!EMBED.on && <LeafTrees trees={TREES} />}
       <Bake>
         <Excavation />
         <Factory />
