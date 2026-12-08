@@ -724,8 +724,16 @@ function Rope({ get }: { get: (a: THREE.Vector3, b: THREE.Vector3) => boolean })
 }
 
 /** Where the hook block hangs (world): along the rope from the head, at the hanging length. */
-export function blockWorld(out: THREE.Vector3) {
+/** The point the hoist ropes leave the head sheave: the boom tip, out by the sheave radius on the Zoomlion's head. */
+export function sheaveWorld() {
   const t = tipWorld(cr);
+  if (SPEC.model !== 'zoomlion') return t;
+  const a = cr.heading + cr.slew;
+  return { x: t.x + Math.sin(a) * 0.9, y: t.y - 0.3, z: t.z + Math.cos(a) * 0.9 };
+}
+
+export function blockWorld(out: THREE.Vector3) {
+  const t = sheaveWorld();
   const dx = cr.hook.x - t.x;
   const dy = cr.hook.y - t.y;
   const dz = cr.hook.z - t.z;
@@ -783,7 +791,7 @@ export function Ropes() {
           get={(a, b) => {
             const n = Math.min(15, cr.fly > 0 && SPEC.flyBall ? 1 : cr.parts);
             if (i >= n) return false;
-            const t = tipWorld(cr);
+            const t = sheaveWorld();
             tip.set(t.x, t.y, t.z);
             blockWorld(blk);
             // spread the parts across the sheave width, across the boom

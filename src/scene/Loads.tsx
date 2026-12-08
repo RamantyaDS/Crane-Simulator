@@ -10,6 +10,7 @@ import { cr, useUI } from '../store';
 import { Bake } from './Bake';
 import { blockWorld } from './Crane';
 import { Genset } from './genset/Genset';
+import { CITY } from '../sim/map';
 import { Box, Cyl, M, useCanvasTexture } from './parts';
 
 const C = {
@@ -820,12 +821,45 @@ function Rigging() {
   );
 }
 
+/** A big bobbing arrow over what the hook should go to next: the selected load, then (on the hook) its place. City
+ *  mission only, where the targets are far apart and hard to pick out. */
+function TargetArrow() {
+  const ref = useRef<THREE.Group>(null);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffd21a', emissive: '#ffb000', emissiveIntensity: 0.8, transparent: true, opacity: 0.9 }), []);
+  useFrame(({ clock }) => {
+    const g = ref.current!;
+    const L = cr.loads[cr.target];
+    g.visible = !!L && !L.placed && !cr.failed;
+    if (!g.visible) return;
+    const air = cr.attached >= 0;
+    const d = L.def.dest;
+    const [, sy] = L.def.size;
+    const x = air ? d.x : L.x;
+    const z = air ? d.z : L.z;
+    const y = (air ? d.y : L.y) + sy + 9 + Math.sin(clock.elapsedTime * 3) * 1.2;
+    g.position.set(x, y, z);
+    g.rotation.y = clock.elapsedTime;
+    mat.emissiveIntensity = 0.5 + 0.5 * Math.sin(clock.elapsedTime * 6);
+  });
+  return (
+    <group ref={ref} scale={2}>
+      <mesh position={[0, 1.6, 0]} material={mat}>
+        <cylinderGeometry args={[0.45, 0.45, 3, 12]} />
+      </mesh>
+      <mesh position={[0, -0.8, 0]} rotation={[Math.PI, 0, 0]} material={mat}>
+        <coneGeometry args={[1.4, 2.2, 16]} />
+      </mesh>
+    </group>
+  );
+}
+
 export function Loads() {
   return (
     <group>
       {cr.loads.map((L) => (
         <OneLoadWithTail key={L.def.id} L={L} />
       ))}
+      {CITY && <TargetArrow />}
       <Destination />
       <Rigging />
     </group>

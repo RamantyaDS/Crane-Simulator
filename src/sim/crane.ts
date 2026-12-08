@@ -20,7 +20,7 @@ import { BLOCKS, FLY, SPEC, maxParts, maxTorque, type BlockId } from './spec';
 const G = 9.81;
 
 /** Extra rules a mission adds (the city: counterweight only from the escort trucks, on the outriggers). */
-export const RULES: { counterweight?: (c: Crane, t: number) => string | null } = {};
+export const RULES: { counterweight?: (c: Crane, t: number) => string | null; assist?: boolean } = {};
 export type EngineState = 'off' | 'starting' | 'running' | 'stopping';
 export type SteerMode = 'front' | 'rear' | 'all' | 'crab';
 export type Dir = 'F' | 'N' | 'R';
@@ -536,6 +536,7 @@ export function step(c: Crane, dt: number) {
   rcl(c);
   stability(c, dt);
   hazards(c);
+  if (RULES.assist) assist(c, dt);
 }
 
 function engine(c: Crane, dt: number) {
@@ -690,7 +691,7 @@ function drive(c: Crane, dt: number) {
 }
 
 /** Carrier, counterweight and boom against the site. */
-function craneHits(c: Crane): string | null {
+export function craneHits(c: Crane): string | null {
   const boxes: Obb[] = [];
   const add = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, frame: 'c' | 'u', id: string) => {
     const cx = (x0 + x1) / 2;
@@ -702,12 +703,19 @@ function craneHits(c: Crane): string | null {
   add(-SPEC.width / 2, -SPEC.carrierLen / 2, SPEC.width / 2, SPEC.carrierLen / 2, 0.3, SPEC.deckY + 1.2, 'c', 'carrier');
   const w = SPEC.cwBox;
   if (c.cw > 0) add(-w.x, SPEC.cwArm - w.z, w.x, SPEC.cwArm + w.z, w.y0, w.y1, 'u', 'counterweight');
-  const solid = EMBED.solids.length ? [...OBSTACLES, ...EMBED.solids] : OBSTACLES;
+  // the Zoomlion's counterweight tray stays on the upper even with no slabs on it
+  if (SPEC.model === 'zoomlion') add(-3.2, SPEC.cwArm - 2.2, 3.2, SPEC.cwArm + 2.2, SPEC.deckY + 1.3, SPEC.deckY + 1.9, 'u', 'tray counterweight');
+  // only what the boom or the carrier could reach (the city has hundreds of obstacles)
+  const reach = c.length + SPEC.headLen + c.fly + SPEC.carrierLen;
+  const near = (b: Obb) => Math.abs(b.x - c.x) < reach + b.hx + b.hz && Math.abs(b.z - c.z) < reach + b.hx + b.hz;
+  const solid = (EMBED.solids.length ? [...OBSTACLES, ...EMBED.solids] : OBSTACLES).filter(near);
   for (const b of solid) for (const m of boxes) if (overlaps(m, b)) return nameOf(b.id);
   // the boom: points along it
-  // the Zoomlion's boom is 2.9 m deep with the superlift masts folded on top: what sticks up above its axis counts
-  const top = SPEC.model === 'zoomlion' ? 3.0 * Math.cos(c.angle) : 0;
-  for (const p of boomPoints(c)) for (const b of solid) if (inside(b, p.x, p.z, 0.4) && p.y + top > b.y0 && p.y < b.y1 + 0.4) return nameOf(b.id);
+  // the Zoomlion's boom is a box 2.3 m wide and 2.9 m deep (the superlift masts folded on top add more): its edges are
+  // checked, not just its axis, so the boom stops before any of it goes into a crosshead or a deck
+  if (SPEC.model === 'zoomlion') {
+    for (const p of boomSection(c)) for (const b of solid) if (inside(b, p.x, p.z, 0.1) && p.y > b.y0 - 0.1 && p.y < b.y1 + 0.1) return nameOf(b.id);
+  } else for (const p of boomPoints(c)) for (const b of solid) if (inside(b, p.x, p.z, 0.4) && p.y > b.y0 && p.y < b.y1 + 0.4) return nameOf(b.id);
   // nor through the loads (the one on the hook and blades turning with the hub aside)
   for (const L of c.loads) {
     if (c.loads[c.attached] === L || (L.def.bolt && L.placed)) continue;
@@ -715,6 +723,76 @@ function craneHits(c: Crane): string | null {
     for (const p of boomPoints(c)) if (inside(b, p.x, p.z, 0.4) && p.y > b.y0 && p.y < b.y1 + 0.4) return L.def.name;
   }
   return null;
+}
+
+/** Points on the outside of the Zoomlion's boom (top corners, sides, bottom) every 1.5 m, world. */
+function boomSection(c: Crane) {
+  const out: { x: number; y: number; z: number }[] = [];
+  const L = c.length + SPEC.headLen;
+  const ca = Math.cos(c.angle);
+  const sa = Math.sin(c.angle);
+  const n = Math.ceil(L / 1.5);
+  // the top carries the folded masts while the boom is low
+  const top = 1.45 + 1.5 * Math.max(0, Math.cos(c.angle * 4));
+  for (let i = 1; i <= n; i++) {
+    const s = (i / n) * L;
+    const ay = SPEC.pin.y + s * sa;
+    const az = SPEC.pin.z + s * ca;
+    for (const [x, h] of [
+      [0, top],
+      [1.15, 1.45],
+      [-1.15, 1.45],
+      [1.15, -1.45],
+      [-1.15, -1.45],
+      [0, -1.45],
+    ])
+      out.push(upperToWorld(c, x, ay + h * ca, az - h * sa));
+  }
+  return out;
+}
+
+/** The riggers help (city mission): with the hook lowered near the selected load they pull it over and fit the right
+ *  rigging; with the load low over its marks they steer it in on the tag lines so it lands square on its place. */
+let assistAt = -9;
+function assist(c: Crane, dt: number) {
+  const L = c.loads[c.target];
+  if (!L || c.failed || c.hookStowed) return;
+  if (c.time < assistAt) assistAt = -9; // a new run
+  if (c.attached < 0 && L.state === 'rest' && !L.placed && c.time - assistAt > 2) {
+    const rig = RIGGING.find((r) => plan(L.def, r).ok);
+    if (!rig) return;
+    const p = plan(L.def, rig);
+    const lift = liftPoint(L, p);
+    const d = Math.hypot(c.hook.x - lift.x, c.hook.z - lift.z);
+    if (d < 5 && c.hook.y - lift.y < p.height + 3) {
+      assistAt = c.time;
+      Object.assign(c.hook, { x: lift.x, z: lift.z, vx: 0, vz: 0 });
+      attachRig(c, rig.id);
+      if (c.attached >= 0) say(c, `Rigger memasang ${rig.name} otomatis. Hoist naik pelan (R).`);
+    }
+    return;
+  }
+  if (c.attached >= 0 && L.state === 'air' && !L.placed) {
+    const ds = L.def.dest;
+    const dx = ds.x - L.x;
+    const dz = ds.z - L.z;
+    if (Math.hypot(dx, dz) < 2.5 && L.y - ds.y < 4) {
+      // tag lines: the load is drawn over its marks and turned square, gently
+      const k = Math.min(1, dt * 1.5);
+      c.hook.x += dx * k;
+      c.hook.z += dz * k;
+      c.hook.vx *= 1 - k;
+      c.hook.vz *= 1 - k;
+      if (!L.def.mount) {
+        const e = Math.atan2(Math.sin(2 * (ds.yaw - L.yaw)), Math.cos(2 * (ds.yaw - L.yaw))) / 2;
+        L.yaw += e * k;
+      }
+      if (c.time - assistAt > 6) {
+        assistAt = c.time;
+        say(c, 'Rigger menuntun girder ke posisinya dengan tag line: turunkan pelan (F).');
+      }
+    }
+  }
 }
 
 export function boomPoints(c: Crane) {

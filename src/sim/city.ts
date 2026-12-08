@@ -121,14 +121,16 @@ export const KRL_CLEAR = 6.6; // nothing may hang lower than this over a track w
 
 // ---------- the work zone and the start ----------
 /** Where the lift plan puts the crane: on the closed southbound lane of Jl. Latumeten, north of the rails. */
-export const WORK_SPOT = { x: 79, z: -16, heading: -0.34, r: 4 }; // ±37 m to the span, ±45 m to the trailers
+// found by search: luffing from flat and a full swing with 57.6 m clear of the piers, pads clear of houses and piers,
+// ±45 m to the span and to the trailers
+export const WORK_SPOT = { x: 86.0, z: -17.8, heading: -0.34, r: 4 };
 /** The convoy forms up on Jl. Pangeran Tubagus Angke (eastbound), west of the toll road. */
 export const CITY_START = { x: -740, z: -2032, heading: Math.PI / 2 };
 /** Trailers with the girders wait on Jl. Dr. Makaliwe I, east of the junction. */
-export const TRAILERS = [
-  { x: 119.15, z: -40.2, yaw: -0.5 },
-  { x: 116.85, z: -36.0, yaw: -0.5 },
-];
+// along Jl. Dr. Makaliwe I's straight east of the bend, side by side across it (prime movers at the east end)
+const TR_U = [0.945, 0.326];
+const TR_C = [120 + TR_U[0] * 4.5, -37 + TR_U[1] * 4.5];
+export const TRAILERS = [-2.2, 2.2].map((o) => ({ x: TR_C[0] - TR_U[1] * o, z: TR_C[1] + TR_U[0] * o, yaw: Math.atan2(-TR_U[1], TR_U[0]) }));
 export const TRAILER_LEN = 32;
 
 function rnd(seed: number) {

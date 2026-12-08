@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three-stdlib';
 import { Box, Cyl, M } from './parts';
+import { LAMPS } from './Zoomlion';
 
 /** Cab paint: mid grey like the product photos (the carrier itself stays gunmetal), so the dark glass and fascia read. */
 const CAB = new THREE.MeshStandardMaterial({ color: '#9aa1a7', metalness: 0.4, roughness: 0.35 });
@@ -190,7 +191,7 @@ export function CarrierCab() {
         <group key={s} position={[s * 1.24, 1.3, 1.11]} rotation={[0, s * -0.84, 0]}>
           <Box s={[0.5, 0.11, 0.03]} m={M.lens} rotation={[0, 0, s * 0.18]} />
           <Box s={[0.42, 0.035, 0.03]} m={M.lens} position={[0, 0.16, 0]} rotation={[0, 0, s * 0.18]} />
-          <Box s={[0.14, 0.08, 0.03]} m={M.amberLight} position={[s * -0.2, -0.13, 0]} />
+          <Box s={[0.22, 0.1, 0.03]} m={s > 0 ? LAMPS.indL : LAMPS.indR} position={[s * -0.18, -0.14, 0]} />
         </group>
       ))}
       {/* sun visor, roof marker lamps and the beacons */}
@@ -216,6 +217,7 @@ export function CarrierCab() {
             <Box key={y} s={[0.42, 0.06, 0.6]} m={M.checker} position={[s * 1.55, y, 0.3]} />
           ))}
           <Cyl r={0.025} l={1.0} m={M.chrome} position={[s * 1.51, 2.3, -0.35]} seg={8} />
+          <Box s={[0.03, 0.08, 0.2]} m={s > 0 ? LAMPS.indL : LAMPS.indR} position={[s * 1.5, 1.6, 0.7]} />
         </group>
       ))}
     </group>

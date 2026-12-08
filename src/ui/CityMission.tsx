@@ -26,9 +26,14 @@ function hint() {
   if (cr.hookStowed && cv.phase === 'angkat') return 'Hook masih dilashing di kepala boom: lepas dulu (G, atau tab Setup → Kunci hook).';
   if (cv.phase === 'angkat') {
     const L = cr.loads[cr.target];
-    if (cr.attached < 0) return `Tab Beban: hook block 250 t (2 jalur). Boom ±57,6 m. Hook di atas ${L.def.name}, turunkan, pasang sling girder 18 m.`;
+    const far = (x: number, z: number) => Math.hypot(cr.hook.x - x, cr.hook.z - z);
+    if (cr.attached < 0) {
+      const d = far(L.x, L.z);
+      return d > 5 ? `Ikuti panah kuning: bawa hook ke ${L.def.name} (masih ${Math.round(d)} m), lalu turunkan. Rigger memasang sling otomatis.` : 'Hook sudah di atas girder: turunkan (F) sampai dekat, rigger memasang sling.';
+    }
     if (L.state === 'rest') return 'Hoist naik pelan (R) sampai girder terangkat. Pantau RCL.';
-    return 'Swing ke bentang rel, putar girder sejajar bentang dengan tag line, turunkan pelan ke bantalan pier. Awas jadwal KRL!';
+    const d = far(L.def.dest.x, L.def.dest.z);
+    return d > 2.5 ? `Swing ke panah kuning di bentang rel (masih ${Math.round(d)} m). Awas jadwal KRL!` : 'Di atas posisinya: turunkan pelan (F), rigger menuntun girder dengan tag line.';
   }
   return '';
 }

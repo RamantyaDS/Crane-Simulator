@@ -174,7 +174,7 @@ export function initConvoy(c: Crane) {
   route = CITY_DATA.route.slice();
   widths = CITY_DATA.routeW.slice();
   // the last stretch: on into the closed lane to the lift-plan spot
-  route.push([97, -62], [92.5, -50], [86.5, -36], [WORK_SPOT.x, WORK_SPOT.z]);
+  route.push([97, -62], [93.5, -48], [91.0, -31.9], [WORK_SPOT.x, WORK_SPOT.z]);
   widths.push(14.2, 14.2, 14.2, 14.2);
   S = routeLengths(route);
   busways = CITY_DATA.roads.filter((r) => r.k === 'busway' && !r.b).map((r) => r.p.map(([x, z]) => [x, z] as [number, number]));
@@ -185,6 +185,7 @@ export function initConvoy(c: Crane) {
   // the escort parks ahead and behind on the closed lane; the counterweight trucks behind the crane
   const at = (back: number, side: number) => ({ x: WORK_SPOT.x - Math.sin(h) * back + Math.cos(h) * side, z: WORK_SPOT.z - Math.cos(h) * back - Math.sin(h) * side, heading: h });
   Object.assign(PARKS, { patwal: at(-20, 3), pilot: at(-15, -4), rear: at(60, 0), cw: [at(28, -1), at(44, -1)] });
+  RULES.assist = true;
   RULES.counterweight = (cr) => {
     if (cv.phase === 'konvoi') return 'Counterweight dibawa truk pengawal terpisah: dipasang nanti di lokasi kerja.';
     if (cr.onTyres || cr.beam < SPEC.outrigger.full.x - 0.05) return 'Pasang outrigger penuh dan angkat crane dari roda dulu, baru counterweight dari truk.';

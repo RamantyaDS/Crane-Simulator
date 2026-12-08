@@ -30,6 +30,8 @@ Buka dengan `?misi=kota` atau pilih di layar pembuka: https://ramantyads.github.
 - **Hook dikunci** (ditarik rapat ke kepala boom dan dilashing) selama perjalanan supaya tidak berayun (tombol G, atau tab Setup). Hook harus dilepas dulu sebelum bekerja.
 - **Di lokasi**: crane berhenti di kotak lift plan dekat perlintasan, lalu pasang outrigger penuh. Counterweight 360 t hanya bisa dipasang dari truk pengawal.
 - **Girder**: empat girder PCU 30 m dipasang dari trailer di Jl. Dr. Makaliwe I ke bentang di atas rel. KRL lewat bergantian di dua jalur dan palang pintu turun. Beban atau tali yang menggantung di bawah 6,6 m di atas rel saat kereta lewat berarti kecelakaan.
+- **Bantuan rigger**: panah kuning menunjukkan girder yang harus diangkat, lalu posisi tujuannya. Turunkan hook di sekitar girder (±5 m) dan rigger memasang sling otomatis. Di dekat posisinya (±2,5 m) rigger menuntun girder dengan tag line, jadi tinggal diturunkan.
+- **Lampu**: sein berkedip saat setir dibelokkan, lampu rem saat direm, lampu mundur di gigi R.
 - **Skor**: dikurangi untuk tabrakan, ngebut, keluar lajur, masuk busway, terlalu dekat dengan pilot, dan lockout RCL. Skor ditampilkan sebagai bintang 1–3.
 - **Catatan realisme**:
   - Aslinya girder Latumenten dipasang malam hari (22.00–04.00), dan crane 4 000 t tidak akan dipakai untuk girder flyover dalam kota.

@@ -198,6 +198,37 @@ function Carrier() {
   );
 }
 
+/** Signal lamps that light up: indicators (left = +x), brake, tail, reversing. Driven by SignalLamps below. */
+export const LAMPS = {
+  indL: new THREE.MeshStandardMaterial({ color: '#7a4200', emissive: '#ff9a00', emissiveIntensity: 0, roughness: 0.25 }),
+  indR: new THREE.MeshStandardMaterial({ color: '#7a4200', emissive: '#ff9a00', emissiveIntensity: 0, roughness: 0.25 }),
+  brake: new THREE.MeshStandardMaterial({ color: '#5a0000', emissive: '#ff1a0a', emissiveIntensity: 0, roughness: 0.25 }),
+  tail: new THREE.MeshStandardMaterial({ color: '#5a0000', emissive: '#ff1a0a', emissiveIntensity: 0, roughness: 0.25 }),
+  reverse: new THREE.MeshStandardMaterial({ color: '#c8c8c0', emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.2 }),
+};
+
+/** Indicators flash with the steering (or all four after an accident), brakes light when braking, tails with the
+ *  engine, reversing lamps in reverse. */
+function SignalLamps() {
+  useFrame(({ clock }) => {
+    const on = cr.engine === 'running';
+    const blink = clock.elapsedTime % 0.7 < 0.38;
+    const hazard = !!cr.failed;
+    const left = on && (hazard || (cr.steerInput > 0.25 && !SPEC.crawler));
+    const right = on && (hazard || cr.steerInput < -0.25);
+    LAMPS.indL.emissiveIntensity = left && blink ? 3.2 : 0;
+    LAMPS.indR.emissiveIntensity = right && blink ? 3.2 : 0;
+    LAMPS.indL.color.set(left && blink ? '#ffb000' : '#7a4200');
+    LAMPS.indR.color.set(right && blink ? '#ffb000' : '#7a4200');
+    const braking = on && (cr.brake > 0.05 || (Math.abs(cr.v) > 0.3 && cr.pedal < 0.05));
+    LAMPS.brake.emissiveIntensity = braking ? 3.5 : on ? 0.6 : 0;
+    LAMPS.brake.color.set(braking ? '#ff2a1a' : '#5a0000');
+    LAMPS.tail.emissiveIntensity = on ? 0.9 : 0;
+    LAMPS.reverse.emissiveIntensity = on && cr.dir === 'R' ? 2.5 : 0;
+  });
+  return null;
+}
+
 const REFLECT_RED = new THREE.MeshStandardMaterial({ color: '#c41a12', emissive: '#5a0000', emissiveIntensity: 0.25, roughness: 0.3 });
 const REFLECT_WHITE = new THREE.MeshStandardMaterial({ color: '#f2f2ee', roughness: 0.3 });
 
@@ -211,12 +242,13 @@ function RearDetail() {
     <group>
       {[1, -1].map((s) => (
         <group key={s} position={[s * 1.28, 0, back]}>
-          {/* lamp cluster: indicator, tail/brake, reversing, fog, side reflector */}
-          <Box s={[0.36, 0.62, 0.06]} m={M.black} position={[0, 1.42, 0]} />
-          <Box s={[0.28, 0.12, 0.03]} m={M.amberLight} position={[0, 1.65, -0.035]} />
-          <Box s={[0.28, 0.16, 0.03]} m={M.redLamp} position={[0, 1.48, -0.035]} />
-          <Box s={[0.28, 0.1, 0.03]} m={M.lens} position={[0, 1.33, -0.035]} />
-          <Box s={[0.28, 0.1, 0.03]} m={M.redLamp} position={[0, 1.2, -0.035]} />
+          {/* lamp cluster: indicator, brake, reversing, tail; a second indicator up on the power pack corner */}
+          <Box s={[0.42, 0.8, 0.06]} m={M.black} position={[0, 1.42, 0]} />
+          <Box s={[0.34, 0.17, 0.03]} m={s > 0 ? LAMPS.indL : LAMPS.indR} position={[0, 1.71, -0.035]} />
+          <Box s={[0.34, 0.2, 0.03]} m={LAMPS.brake} position={[0, 1.5, -0.035]} />
+          <Box s={[0.34, 0.12, 0.03]} m={LAMPS.reverse} position={[0, 1.32, -0.035]} />
+          <Box s={[0.34, 0.12, 0.03]} m={LAMPS.tail} position={[0, 1.16, -0.035]} />
+          <Box s={[0.3, 0.14, 0.04]} m={s > 0 ? LAMPS.indL : LAMPS.indR} position={[s * 0.16, SPEC.deckY + 0.95, 1.12]} />
           {/* red/white marking plate below */}
           {Array.from({ length: 4 }, (_, k) => (
             <Box key={k} s={[0.11, 0.3, 0.02]} m={k % 2 ? REFLECT_WHITE : REFLECT_RED} position={[-0.17 + k * 0.115, 0.6, 0.0]} rotation={[0, 0, s * 0.6]} />
@@ -255,7 +287,7 @@ function RearDetail() {
       ))}
       <Cyl r={0.08} l={0.14} m={M.amberLight} position={[0.7, SPEC.deckY + 1.08, -F + 0.6]} />
       {/* side marker lamps along the carrier */}
-      {[1, -1].map((s) => SPEC.axles.filter((_, i) => i % 2 === 1).map((z) => <Box key={`${s}${z}`} s={[0.03, 0.06, 0.12]} m={M.amberLight} position={[s * 1.5, SPEC.deckY - 0.45, z]} />))}
+      {[1, -1].map((s) => SPEC.axles.filter((_, i) => i % 2 === 1).map((z) => <Box key={`${s}${z}`} s={[0.03, 0.08, 0.16]} m={s > 0 ? LAMPS.indL : LAMPS.indR} position={[s * 1.5, SPEC.deckY - 0.45, z]} />))}
     </group>
   );
 }
@@ -856,6 +888,7 @@ export function ZoomlionModel() {
       <group ref={pose}>
         <Wheels />
         <group ref={tilt}>
+          <SignalLamps />
           <Bake>
             <Carrier />
           </Bake>

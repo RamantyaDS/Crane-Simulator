@@ -1,7 +1,8 @@
 // The Latumenten convoy mission: city data into the site tables, the escort rules, the lift plan's reach and the KRL.
 import { describe, expect, it } from 'vitest';
 import cityJson from '../../public/city/latumenten.json?raw';
-import { CAP_Y, DECK_YAW, GIRDER, TRACKS, WORK_SPOT, setCityData } from './city';
+import { CAP_Y, DECK_YAW, GIRDER, TRACKS, TRAILERS, TRAILER_LEN, WORK_SPOT, setCityData } from './city';
+import { overlaps } from './geom';
 import { cv, initConvoy, routeAt, routeLength, stepConvoy } from './convoy';
 import { create, radius, resetHook, setBeams, setCounterweight, setDir, startEngine, step, tipWorld, toggleHookStow, type Crane } from './crane';
 import { plan } from './rigging';
@@ -68,6 +69,40 @@ describe('Konvoi Latumenten', () => {
     }
   });
 
+  it('the girder trailers and their prime movers stand clear of the houses', () => {
+    for (const t of TRAILERS) {
+      const ux = Math.cos(t.yaw);
+      const uz = -Math.sin(t.yaw);
+      const boxes = [
+        { x: t.x, z: t.z, hx: TRAILER_LEN / 2, hz: 2.2, yaw: t.yaw, y0: 0, y1: 3 },
+        { x: t.x + ux * (TRAILER_LEN / 2 + 3.5), z: t.z + uz * (TRAILER_LEN / 2 + 3.5), hx: 3.6, hz: 1.3, yaw: t.yaw, y0: 0, y1: 3 },
+      ];
+      for (const b of boxes) expect(OBSTACLES.filter((o) => o.id?.startsWith('bld') && overlaps(b, o))).toEqual([]);
+    }
+  });
+
+  it('the riggers fit the sling when the hook comes down near the girder', () => {
+    const c = create();
+    initConvoy(c);
+    Object.assign(c, { x: WORK_SPOT.x, z: WORK_SPOT.z, heading: WORK_SPOT.heading, park: true });
+    standUp(c);
+    const L = c.loads[0];
+    // boom over a point 3 m off the girder, hook lowered there
+    const tx = L.x + 3;
+    const tz = L.z + 1;
+    c.length = 57.6;
+    const sl = Math.atan2(tx - c.x, tz - c.z) - c.heading;
+    c.slew = Math.atan2(Math.sin(sl), Math.cos(sl));
+    setRadius(c, Math.hypot(tx - c.x, tz - c.z));
+    step(c, 0.01);
+    resetHook(c);
+    c.hoistLever = -1;
+    for (let i = 0; i < 400 && c.attached < 0; i++) run(c, 0.1);
+    c.hoistLever = 0;
+    expect(c.attached).toBe(0);
+    expect(c.rig).toBe('g2-18');
+  });
+
   it('the girder sling works within its limits', () => {
     const p = plan(LOADS[0], RIGGING.find((r) => r.id === 'g2-18')!);
     expect(p.ok).toBe(true);
@@ -117,6 +152,29 @@ describe('Konvoi Latumenten', () => {
     run(c, 3);
     toggleHookStow(c);
     expect(c.hookStowed).toBe(false);
+  });
+
+  it('at the lift-plan spot the boom goes up and swings round without running into the piers', () => {
+    const c = create();
+    initConvoy(c);
+    Object.assign(c, { x: WORK_SPOT.x, z: WORK_SPOT.z, heading: WORK_SPOT.heading, park: true });
+    standUp(c);
+    c.hand = 1;
+    c.events.length = 0;
+    // raise the short boom (it reaches over the rails: telescoping it out low would touch the catenary), then extend it
+    c.luffLever = 1;
+    for (let i = 0; i < 400 && c.angle < 0.8; i++) run(c, 0.5);
+    c.luffLever = 0;
+    expect(c.angle).toBeGreaterThan(0.75);
+    expect(c.events).not.toContain('boomHit');
+    c.length = 57.6;
+    run(c, 0.5);
+    expect(c.events).not.toContain('boomHit');
+    c.swingLever = 1;
+    const s0 = c.slew;
+    for (let i = 0; i < 600 && c.slew - s0 < Math.PI * 2; i++) run(c, 0.5);
+    expect(c.slew - s0).toBeGreaterThan(Math.PI * 2 - 0.1);
+    expect(c.events).not.toContain('boomHit');
   });
 
   it('counterweight only at the site, on the outriggers', () => {
