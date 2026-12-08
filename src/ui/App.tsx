@@ -3,7 +3,7 @@ import { CAMS, KEYS_COMMON, KEYS_CRANE, KEYS_DRIVE, PAD_KEYS, bindKeys, toggleEn
 import { FULL, NIGHT, setNight, setQuality } from '../scene/Adaptive';
 import { Experience } from '../scene/Experience';
 import { chartTable, stopIndex } from '../sim/chart';
-import { JIB_RAISE_DEG, attachRig, lowerBoost, raiseBoost, bladeError, boomInRotor, detachRig, hangLen, nacelleUp, lockBoom, radius, setBeams, setBlock, setCounterweight, setDir, setFly, tipWorld, toggleSwingLock } from '../sim/crane';
+import { JIB_RAISE_DEG, toggleHookStow, attachRig, lowerBoost, raiseBoost, bladeError, boomInRotor, detachRig, hangLen, nacelleUp, lockBoom, radius, setBeams, setBlock, setCounterweight, setDir, setFly, tipWorld, toggleSwingLock } from '../sim/crane';
 import { plan } from '../sim/rigging';
 import { RIGGING } from '../sim/site';
 import { BLOCKS, FLY, MODELS, SPEC, chooseModel, maxParts } from '../sim/spec';
@@ -205,6 +205,12 @@ function SetupPanel() {
         ))}
       </div>
       {cr.cwTarget !== cr.cw && <p className="dim">Sistem hidraulik memindahkan counterweight… {Math.round(cr.cwT * 100)}%</p>}
+      <h3>Hook</h3>
+      <div className="row">
+        <button className={cr.hookStowed ? 'on' : ''} onClick={() => toggleHookStow(cr)}>
+          Kunci hook di bumper {cr.hookStowed ? 'ON' : 'off'} (G)
+        </button>
+      </div>
       <h3>Swing</h3>
       <div className="row">
         <button className={cr.swingLock ? 'on danger' : ''} onClick={() => toggleSwingLock(cr)}>

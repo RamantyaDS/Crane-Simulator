@@ -1,0 +1,315 @@
+// Zoomlion cabs, shaped after the product photos instead of boxes: the carrier's full-width driver's cab with its
+// chamfered front corners, a big windscreen wrapping onto the corners, the black front fascia with grille slats, the
+// angular LED headlamps and the lime flash behind the door; the upper's operator cab with its raked front, floor window,
+// roof window and big side window. Each body is lofted through a few outline rings (plan shapes at given heights), so
+// its faces lean and taper like the real cab.
+import { Text } from '@react-three/drei';
+import { useMemo } from 'react';
+import * as THREE from 'three';
+import { toCreasedNormals } from 'three-stdlib';
+import { Box, Cyl, M } from './parts';
+
+/** Cab paint: mid grey like the product photos (the carrier itself stays gunmetal), so the dark glass and fascia read. */
+const CAB = new THREE.MeshStandardMaterial({ color: '#9aa1a7', metalness: 0.4, roughness: 0.35 });
+
+type P2 = [number, number]; // x, z
+interface Ring {
+  y: number;
+  p: P2[];
+}
+
+/** Outward horizontal normal of outline edge a→b (outline counter-clockwise seen from +y with x left, z forward). */
+function edgeOut(rings: Ring[], i: number): [number, number] {
+  const p = rings[0].p;
+  const a = p[i];
+  const b = p[(i + 1) % p.length];
+  const cx = p.reduce((s, q) => s + q[0], 0) / p.length;
+  const cz = p.reduce((s, q) => s + q[1], 0) / p.length;
+  let nx = b[1] - a[1];
+  let nz = -(b[0] - a[0]);
+  const mx = (a[0] + b[0]) / 2 - cx;
+  const mz = (a[1] + b[1]) / 2 - cz;
+  if (nx * mx + nz * mz < 0) (nx = -nx), (nz = -nz);
+  const L = Math.hypot(nx, nz) || 1;
+  return [nx / L, nz / L];
+}
+
+class Tris {
+  pos: number[] = [];
+  tri(a: number[], b: number[], c: number[], want: number[]) {
+    const n = new THREE.Vector3().crossVectors(new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]));
+    if (n.x * want[0] + n.y * want[1] + n.z * want[2] < 0) [b, c] = [c, b];
+    this.pos.push(...a, ...b, ...c);
+  }
+  quad(a: number[], b: number[], c: number[], d: number[], want: number[]) {
+    this.tri(a, b, c, want);
+    this.tri(a, c, d, want);
+  }
+  geometry(crease = 0.5) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.computeVertexNormals();
+    return toCreasedNormals(g, crease);
+  }
+}
+
+/** Lofted body through the rings, closed with a roof. */
+function loft(rings: Ring[]) {
+  const t = new Tris();
+  const n = rings[0].p.length;
+  for (let r = 1; r < rings.length; r++) {
+    const A = rings[r - 1];
+    const B = rings[r];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const [ox, oz] = edgeOut(rings, i);
+      t.quad([A.p[i][0], A.y, A.p[i][1]], [A.p[j][0], A.y, A.p[j][1]], [B.p[j][0], B.y, B.p[j][1]], [B.p[i][0], B.y, B.p[i][1]], [ox, 0.2, oz]);
+    }
+  }
+  const top = rings[rings.length - 1];
+  const tris = THREE.ShapeUtils.triangulateShape(
+    top.p.map(([x, z]) => new THREE.Vector2(x, z)),
+    [],
+  );
+  for (const [a, b, c] of tris) t.tri([top.p[a][0], top.y, top.p[a][1]], [top.p[b][0], top.y, top.p[b][1]], [top.p[c][0], top.y, top.p[c][1]], [0, 1, 0]);
+  return t.geometry();
+}
+
+/** A flat panel on the face of edge i between rings ra and rb: along the edge from t0 to t1, up from fa to fb, pushed
+ *  `out` metres off the face. Glass, fascia and colour flashes are drawn this way. */
+function panel(t: Tris, rings: Ring[], ra: number, rb: number, i: number, t0: number, t1: number, fa: number, fb: number, out = 0.012) {
+  const n = rings[0].p.length;
+  const j = (i + 1) % n;
+  const [ox, oz] = edgeOut(rings, i);
+  const at = (f: number, s: number) => {
+    // the point s along the edge at height fraction f between the two rings
+    const A = rings[ra];
+    const B = rings[rb];
+    const pa = [A.p[i][0] + (A.p[j][0] - A.p[i][0]) * s, A.p[i][1] + (A.p[j][1] - A.p[i][1]) * s];
+    const pb = [B.p[i][0] + (B.p[j][0] - B.p[i][0]) * s, B.p[i][1] + (B.p[j][1] - B.p[i][1]) * s];
+    return [pa[0] + (pb[0] - pa[0]) * f + ox * out, A.y + (B.y - A.y) * f, pa[1] + (pb[1] - pa[1]) * f + oz * out];
+  };
+  t.quad(at(fa, t0), at(fa, t1), at(fb, t1), at(fb, t0), [ox, 0, oz]);
+}
+
+// ---------- carrier cab ----------
+// cab frame: x left, z forward (front face at z ≈ 1.2), y up from the ground
+const CAB_RINGS: Ring[] = [
+  {
+    y: 1.0,
+    p: [
+      [1.49, -1.2],
+      [1.49, 0.8],
+      [1.12, 1.22],
+      [-1.12, 1.22],
+      [-1.49, 0.8],
+      [-1.49, -1.2],
+    ],
+  },
+  {
+    y: 1.95,
+    p: [
+      [1.49, -1.2],
+      [1.49, 0.8],
+      [1.12, 1.24],
+      [-1.12, 1.24],
+      [-1.49, 0.8],
+      [-1.49, -1.2],
+    ],
+  },
+  {
+    y: 3.02,
+    p: [
+      [1.45, -1.2],
+      [1.45, 0.52],
+      [1.04, 0.94],
+      [-1.04, 0.94],
+      [-1.45, 0.52],
+      [-1.45, -1.2],
+    ],
+  },
+  {
+    y: 3.3,
+    p: [
+      [1.32, -1.12],
+      [1.32, 0.42],
+      [0.94, 0.78],
+      [-0.94, 0.78],
+      [-1.32, 0.42],
+      [-1.32, -1.12],
+    ],
+  },
+];
+
+export function CarrierCab() {
+  const g = useMemo(() => {
+    const body = loft(CAB_RINGS);
+    const glass = new Tris();
+    // windscreen wrapping onto both chamfers (edges 1, 2, 3), pillars left between the panes
+    panel(glass, CAB_RINGS, 1, 2, 1, 0.12, 0.92, 0.05, 0.93);
+    panel(glass, CAB_RINGS, 1, 2, 2, 0.03, 0.97, 0.05, 0.93);
+    panel(glass, CAB_RINGS, 1, 2, 3, 0.08, 0.88, 0.05, 0.93);
+    // door windows (left side edge 0 runs rear → front; right side edge 4 runs front → rear), the small kerb windows
+    panel(glass, CAB_RINGS, 1, 2, 0, 0.5, 0.94, 0.06, 0.9);
+    panel(glass, CAB_RINGS, 1, 2, 4, 0.06, 0.5, 0.06, 0.9);
+    panel(glass, CAB_RINGS, 0, 1, 0, 0.8, 0.95, 0.35, 0.9);
+    panel(glass, CAB_RINGS, 0, 1, 4, 0.05, 0.2, 0.35, 0.9);
+    const fascia = new Tris();
+    for (const e of [1, 2, 3]) panel(fascia, CAB_RINGS, 0, 1, e, 0, 1, 0, 1, 0.008);
+    const lime = new Tris();
+    panel(lime, CAB_RINGS, 0, 2, 0, 0.06, 0.4, 0.12, 0.8);
+    panel(lime, CAB_RINGS, 0, 2, 4, 0.6, 0.94, 0.12, 0.8);
+    const seams = new Tris();
+    // door seams (vertical dark lines) at the front and rear of each door
+    for (const [e, s] of [
+      [0, 0.45],
+      [0, 0.97],
+      [4, 0.03],
+      [4, 0.55],
+    ] as const)
+      panel(seams, CAB_RINGS, 0, 2, e, s - 0.006, s + 0.006, 0.02, 0.97, 0.016);
+    return { body, glass: glass.geometry(0.1), fascia: fascia.geometry(), lime: lime.geometry(), seams: seams.geometry() };
+  }, []);
+  return (
+    <group>
+      <mesh geometry={g.body} material={CAB} castShadow receiveShadow />
+      <mesh geometry={g.glass} material={M.glassDark} />
+      <mesh geometry={g.fascia} material={M.black} />
+      <mesh geometry={g.lime} material={M.zlGreen} />
+      <mesh geometry={g.seams} material={M.black} />
+      {/* grille: horizontal slats in the middle of the fascia, the round badge, the name above */}
+      {Array.from({ length: 5 }, (_, i) => (
+        <Box key={i} s={[1.3, 0.05, 0.03]} m={M.black} position={[0, 1.2 + i * 0.11, 1.245]} />
+      ))}
+      <Cyl r={0.11} l={0.03} axis="z" m={M.chrome} position={[0, 1.42, 1.262]} seg={20} />
+      <Text position={[0, 1.83, 1.255]} fontSize={0.15} color="#e8eaec" fontWeight={700}>
+        ZOOMLION
+      </Text>
+      {/* angular LED headlamps and day-running strips on the chamfered corners */}
+      {[1, -1].map((s) => (
+        <group key={s} position={[s * 1.24, 1.3, 1.11]} rotation={[0, s * -0.84, 0]}>
+          <Box s={[0.5, 0.11, 0.03]} m={M.lens} rotation={[0, 0, s * 0.18]} />
+          <Box s={[0.42, 0.035, 0.03]} m={M.lens} position={[0, 0.16, 0]} rotation={[0, 0, s * 0.18]} />
+          <Box s={[0.14, 0.08, 0.03]} m={M.amberLight} position={[s * -0.2, -0.13, 0]} />
+        </group>
+      ))}
+      {/* sun visor, roof marker lamps and the beacons */}
+      <Box s={[2.0, 0.05, 0.26]} m={M.zlGunDark} position={[0, 3.05, 0.98]} rotation={[0.25, 0, 0]} />
+      {[-0.6, -0.2, 0.2, 0.6].map((x) => (
+        <Box key={x} s={[0.14, 0.06, 0.05]} m={M.amberLight} position={[x, 3.3, 0.78]} />
+      ))}
+      {[-1.15, 1.15].map((x) => (
+        <Cyl key={x} r={0.08} l={0.14} m={M.amberLight} position={[x, 3.37, -0.85]} />
+      ))}
+      {/* wiper arms */}
+      {[-0.55, 0.45].map((x) => (
+        <Box key={x} s={[0.03, 0.75, 0.02]} m={M.black} position={[x, 2.3, 1.13]} rotation={[-0.42, 0, x > 0 ? 0.55 : -0.55]} />
+      ))}
+      {/* mirrors on long arms from the A-pillars, steps and grab handles at both doors */}
+      {[1, -1].map((s) => (
+        <group key={s}>
+          <Cyl r={0.025} l={0.5} axis="x" m={M.black} position={[s * 1.68, 2.95, 0.62]} seg={6} />
+          <Cyl r={0.025} l={0.45} m={M.black} position={[s * 1.9, 2.75, 0.62]} seg={6} />
+          <Box s={[0.08, 0.55, 0.28]} m={M.black} position={[s * 1.95, 2.55, 0.62]} />
+          <Box s={[0.07, 0.25, 0.22]} m={M.black} position={[s * 1.95, 2.12, 0.62]} />
+          {[0.55, 0.95].map((y) => (
+            <Box key={y} s={[0.42, 0.06, 0.6]} m={M.checker} position={[s * 1.55, y, 0.3]} />
+          ))}
+          <Cyl r={0.025} l={1.0} m={M.chrome} position={[s * 1.51, 2.3, -0.35]} seg={8} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+// ---------- operator's cab on the upper ----------
+// local frame like the upper (x left = outboard, z forward), from the cab floor
+const OP_RINGS: Ring[] = [
+  {
+    y: 0.3,
+    p: [
+      [0.575, -1.25],
+      [0.575, 1.0],
+      [0.36, 1.28],
+      [-0.46, 1.28],
+      [-0.575, 1.1],
+      [-0.575, -1.25],
+    ],
+  },
+  {
+    y: 0.95,
+    p: [
+      [0.575, -1.25],
+      [0.575, 1.02],
+      [0.36, 1.32],
+      [-0.46, 1.32],
+      [-0.575, 1.12],
+      [-0.575, -1.25],
+    ],
+  },
+  {
+    y: 2.08,
+    p: [
+      [0.56, -1.25],
+      [0.56, 0.78],
+      [0.35, 1.0],
+      [-0.44, 1.0],
+      [-0.56, 0.86],
+      [-0.56, -1.25],
+    ],
+  },
+  {
+    y: 2.22,
+    p: [
+      [0.48, -1.18],
+      [0.48, 0.7],
+      [0.3, 0.88],
+      [-0.38, 0.88],
+      [-0.48, 0.76],
+      [-0.48, -1.18],
+    ],
+  },
+];
+
+export function OperatorCab() {
+  const g = useMemo(() => {
+    const body = loft(OP_RINGS);
+    const glass = new Tris();
+    // floor window and windscreen on the front, both front corners, the big outboard window and the door
+    panel(glass, OP_RINGS, 0, 1, 2, 0.06, 0.94, 0.2, 0.95);
+    panel(glass, OP_RINGS, 1, 2, 2, 0.04, 0.96, 0.04, 0.95);
+    panel(glass, OP_RINGS, 1, 2, 1, 0.1, 0.9, 0.04, 0.92);
+    panel(glass, OP_RINGS, 1, 2, 3, 0.1, 0.9, 0.04, 0.92);
+    panel(glass, OP_RINGS, 1, 2, 0, 0.3, 0.96, 0.04, 0.92);
+    panel(glass, OP_RINGS, 1, 2, 4, 0.05, 0.45, 0.04, 0.92);
+    const lime = new Tris();
+    for (const e of [0, 4, 5]) panel(lime, OP_RINGS, 0, 1, e, 0, 1, 0, 0.42);
+    return { body, glass: glass.geometry(0.1), lime: lime.geometry() };
+  }, []);
+  // roof window (operators look up at the boom)
+  return (
+    <group>
+      <mesh geometry={g.body} material={M.lbWhite} castShadow receiveShadow />
+      <mesh geometry={g.glass} material={M.glassDark} />
+      <mesh geometry={g.lime} material={M.zlGreen} />
+      <mesh position={[0.04, 2.225, 0.2]} rotation={[-Math.PI / 2, 0, 0]} material={M.glassDark}>
+        <planeGeometry args={[0.7, 1.1]} />
+      </mesh>
+      {/* sun blind rail, wiper, roof guard and work lights, door handle */}
+      <Box s={[0.03, 0.8, 0.02]} m={M.black} position={[0.0, 1.4, 1.23]} rotation={[-0.24, 0, 0.45]} />
+      {[-0.4, 0.4].map((x) => (
+        <group key={x}>
+          <Box s={[0.04, 0.04, 2.1]} m={M.hookYellow} position={[x, 2.42, -0.1]} />
+          {[-1.0, 0.8].map((z) => (
+            <Box key={z} s={[0.04, 0.2, 0.04]} m={M.hookYellow} position={[x, 2.32, z]} />
+          ))}
+        </group>
+      ))}
+      {[-0.25, 0.25].map((x) => (
+        <Box key={x} s={[0.2, 0.12, 0.1]} m={M.lens} position={[x, 2.3, 0.9]} />
+      ))}
+      <Cyl r={0.08} l={0.14} m={M.amberLight} position={[0, 2.3, -0.95]} />
+      <Box s={[0.03, 0.04, 0.22]} m={M.chrome} position={[-0.585, 1.1, -0.6]} />
+    </group>
+  );
+}

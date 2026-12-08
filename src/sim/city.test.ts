@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import cityJson from '../../public/city/latumenten.json?raw';
 import { CAP_Y, DECK_YAW, GIRDER, TRACKS, WORK_SPOT, setCityData } from './city';
 import { cv, initConvoy, routeAt, routeLength, stepConvoy } from './convoy';
-import { create, radius, resetHook, setBeams, setCounterweight, startEngine, step, type Crane } from './crane';
+import { create, radius, resetHook, setBeams, setCounterweight, setDir, startEngine, step, tipWorld, toggleHookStow, type Crane } from './crane';
 import { plan } from './rigging';
 import { LOADS, OBSTACLES, RIGGING, surfaceAt } from './site';
 import { SPEC, setModel } from './spec';
@@ -29,7 +29,7 @@ function standUp(c: Crane) {
   for (let i = 0; i < 120 && c.onTyres; i++) run(c, 0.5);
   run(c, 5);
   c.jackCmd = 0;
-  Object.assign(c, { cw: 360, cwTarget: 360, swingLock: false, swingPark: false });
+  Object.assign(c, { cw: 360, cwTarget: 360, swingLock: false, swingPark: false, hookStowed: false });
 }
 function setRadius(c: Crane, r: number) {
   let lo = SPEC.angleMin;
@@ -91,6 +91,32 @@ describe('Konvoi Latumenten', () => {
         expect(c.rating.kg).toBeGreaterThan(hookKg);
       }
     }
+  });
+
+  it('the hook rides tied down on the bumper: it does not swing when the crane brakes hard', () => {
+    const c = create();
+    initConvoy(c);
+    expect(c.hookStowed).toBe(true);
+    startEngine(c);
+    run(c, 3);
+    c.park = false;
+    setDir(c, 'F');
+    c.pedal = 1;
+    run(c, 8);
+    c.pedal = 0;
+    c.brake = 1;
+    const before = { ...c.hook };
+    run(c, 0.5);
+    const tip = tipWorld(c);
+    // the block stays at the tie-down in front of the bumper, below the head, without velocity
+    expect(Math.hypot(c.hook.vx, c.hook.vy, c.hook.vz)).toBe(0);
+    expect(c.hook.y).toBeLessThan(tip.y);
+    expect(Math.hypot(c.hook.x - before.x, c.hook.z - before.z)).toBeLessThan(5);
+    // freed, it hangs under the head again
+    c.brake = 1;
+    run(c, 3);
+    toggleHookStow(c);
+    expect(c.hookStowed).toBe(false);
   });
 
   it('counterweight only at the site, on the outriggers', () => {

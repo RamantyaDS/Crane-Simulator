@@ -1,6 +1,6 @@
 // Keyboard, gamepad and touch for the two jobs of the one cab: driving the carrier and working the crane.
 // Crane levers follow the usual two-joystick layout: left swing / telescope, right boom / hoist.
-import { lockBoom, setDir, startEngine, stopEngine, toggleSwingLock } from './sim/crane';
+import { lockBoom, setDir, startEngine, stopEngine, toggleHookStow, toggleSwingLock } from './sim/crane';
 import { EMBED } from './embed';
 import { ensureAudio } from './sound';
 import { cr, toast, useUI, type CamMode } from './store';
@@ -37,6 +37,7 @@ export const KEYS_COMMON: [string, string][] = [
   ['Tab', 'Ganti mode: jalan ↔ crane'],
   ['I', 'Kunci kontak: hidup / mati mesin'],
   ['B', 'Klakson'],
+  ['G', 'Kunci / lepas hook di bumper depan (supaya tidak berayun saat jalan)'],
   ['V', 'Ganti kamera'],
   ['Mouse', 'Seret untuk memutar kamera, roda mouse untuk zoom'],
 ];
@@ -86,6 +87,7 @@ function onKey(e: KeyboardEvent) {
   else if (k === 'i') toggleEngine();
   else if (k === 'b') horn = true;
   else if (k === 'v') nextCam();
+  else if (k === 'g') toggleHookStow(cr);
   else if (drive && ['r', 'f', 'z', 'x', 'l'].includes(k)) toast('Masih di mode jalan: tekan Tab untuk mode crane. Di mode crane W/S = boom naik/turun, A/D swing, E/Q telescope, R/F hoist.');
   else if (drive) {
     if (k === 'q') setDir(cr, 'F');

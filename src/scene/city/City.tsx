@@ -5,7 +5,7 @@
 import { Text } from '@react-three/drei';
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
-import { TRAILER_LEN, CATENARY_Y, CITY_DATA, DECK, DECK_S0, DECK_S1, DECK_W, DECK_YAW, GIRDER, JPO_Y, PIERS, SPAN, STREET, TRACKS, TRAILERS, WORK_SPOT, deckAt, deckTop, pierCap } from '../../sim/city';
+import { CAP_HALF, TRAILER_LEN, CATENARY_Y, CITY_DATA, DECK, DECK_S0, DECK_S1, DECK_W, DECK_YAW, GIRDER, JPO_Y, PIERS, SPAN, STREET, TRACKS, TRAILERS, WORK_SPOT, deckAt, deckTop, pierCap } from '../../sim/city';
 import { LeafTrees, type TreeAt } from '../treeKit';
 import { useCanvasTexture } from '../parts';
 import { GeoBuf, dashes, polygon, ribbon, wall } from './cityGeo';
@@ -360,7 +360,7 @@ function Flyover({ m }: { m: Mats }) {
       const p = deckAt(s);
       const cap = pierCap(s);
       g.box(p.x, (cap - 1.8) / 2, p.z, 1.1, (cap - 1.8) / 2, 1.1, DECK_YAW);
-      g.box(p.x, cap - 0.9, p.z, 1.6, 0.9, DECK_W / 2, DECK_YAW);
+      g.box(p.x, cap - 0.9, p.z, 1.6, 0.9, CAP_HALF, DECK_YAW);
       // bearing plinths
       for (const o of [-4.2, -1.4, 1.4, 4.2]) for (const e of [-1, 1]) g.box(p.x + Math.sin(DECK_YAW + Math.PI / 2) * o + Math.cos(DECK_YAW) * e * 0.9, cap + 0.05, p.z + Math.cos(DECK_YAW + Math.PI / 2) * o - Math.sin(DECK_YAW) * e * 0.9, 0.3, 0.05, 0.3, DECK_YAW);
     }

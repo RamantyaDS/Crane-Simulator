@@ -173,7 +173,7 @@ function useLabel(text: string) {
   }, [text]);
 }
 
-const RUBBER = new THREE.MeshStandardMaterial({ color: '#1c1c1d', roughness: 0.93, metalness: 0 });
+const RUBBER = new THREE.MeshStandardMaterial({ color: '#2a2a2c', roughness: 0.9, metalness: 0 });
 const HOLE = new THREE.MeshBasicMaterial({ color: '#050505' });
 
 /** One wheel. `side` +1 shows the outer face toward +x, −1 toward −x. */

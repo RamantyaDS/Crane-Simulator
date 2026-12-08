@@ -142,6 +142,7 @@ export interface Crane {
   time: number;
   events: string[];
   msg: string;
+  hookStowed: boolean; // hook block tied down to the front bumper for travel (no swinging)
   rotor: number; // wind turbine hub angle, rad (turning gear, then free spinning)
   rotorV: number;
   turbine: boolean; // all blades on: the turbine runs
@@ -245,6 +246,7 @@ export function create(): Crane {
     time: 0,
     events: [],
     msg: '',
+    hookStowed: false,
     rotor: 0,
     rotorV: 0,
     turbine: false,
@@ -420,6 +422,28 @@ export function setCounterweight(c: Crane, t: number) {
   c.cwT = 0;
   c.events.push('cw');
 }
+/** Where the hook block is tied down for travel: the tie-down on the front bumper (carrier frame). */
+const STOW = () => ({ x: 0, y: 1.55, z: SPEC.carrierLen / 2 + 0.3 });
+
+/** Tie the hook block down to the front bumper for travel, or free it. Only with the boom down, short, over the front
+ *  and nothing on the hook; while tied down the boom, telescope, swing and hoist stay still. */
+export function toggleHookStow(c: Crane) {
+  if (c.hookStowed) {
+    c.hookStowed = false;
+    resetHook(c);
+    c.events.push('unrig');
+    return say(c, 'Hook dilepas dari tambatan bumper.');
+  }
+  if (c.attached >= 0) return say(c, 'Lepas rigging dan beban dulu sebelum mengunci hook.');
+  if (c.fly > 0 || c.flyTarget > 0) return say(c, `Lepas ${FLY.label.toLowerCase()} dulu: hook dikunci dengan boom utama saja.`);
+  if (c.angle > 0.12 || c.length > SPEC.boomMin + 0.3) return say(c, 'Untuk mengunci hook: boom ditarik penuh dan turun rata dulu.');
+  if (Math.abs(Math.sin(c.slew)) > 0.05 || Math.cos(c.slew) < 0) return say(c, 'Untuk mengunci hook: putar upper sampai boom lurus di depan.');
+  c.hookStowed = true;
+  c.hoistLever = 0;
+  c.events.push('rig');
+  say(c, 'Hook terkunci di tambatan bumper depan: tidak berayun saat jalan. Lepas lagi (G) sebelum bekerja.');
+}
+
 /** Lock the boom on the nearest pin position (or the next one out / in with dir ±1). */
 export function lockBoom(c: Crane, dir = 0) {
   if (c.attached >= 0 && c.loads[c.attached].state === 'air' && c.pct > 0.1) return say(c, 'Pin & latch: turunkan beban dulu, boom tidak bisa di-telescope saat membawa beban.');
@@ -682,7 +706,9 @@ function craneHits(c: Crane): string | null {
   const solid = EMBED.solids.length ? [...OBSTACLES, ...EMBED.solids] : OBSTACLES;
   for (const b of solid) for (const m of boxes) if (overlaps(m, b)) return nameOf(b.id);
   // the boom: points along it
-  for (const p of boomPoints(c)) for (const b of solid) if (inside(b, p.x, p.z, 0.4) && p.y > b.y0 && p.y < b.y1 + 0.4) return nameOf(b.id);
+  // the Zoomlion's boom is 2.9 m deep with the superlift masts folded on top: what sticks up above its axis counts
+  const top = SPEC.model === 'zoomlion' ? 3.0 * Math.cos(c.angle) : 0;
+  for (const p of boomPoints(c)) for (const b of solid) if (inside(b, p.x, p.z, 0.4) && p.y + top > b.y0 && p.y < b.y1 + 0.4) return nameOf(b.id);
   // nor through the loads (the one on the hook and blades turning with the hub aside)
   for (const L of c.loads) {
     if (c.loads[c.attached] === L || (L.def.bolt && L.placed)) continue;
@@ -735,6 +761,12 @@ function locked(c: Crane, what: 'down' | 'out' | 'up' | 'swing') {
 }
 
 function upper(c: Crane, dt: number) {
+  // a tied-down hook holds the boom still
+  if (c.hookStowed && (c.luffLever || c.teleLever || c.swingLever || c.pinTarget)) {
+    c.luffLever = c.teleLever = c.swingLever = 0;
+    c.pinTarget = 0;
+    if (!c.msg) say(c, 'Hook masih terkunci di bumper: lepas dulu (G / tombol Kunci hook).');
+  }
   const f = flow(c);
   const on = c.engine === 'running' && !c.failed;
   const save = { slew: c.slew, angle: c.angle, length: c.length };
@@ -838,6 +870,18 @@ function hookAndLoad(c: Crane, dt: number) {
   const air = !!L && L.state === 'air';
   const rigKg = c.rigPlan?.massKg ?? 0;
   const massKg = blk.mass + rigKg + (air ? L!.def.kg : 0);
+
+  // tied down: the block sits on the bumper tie-down, the rope runs taut from the head to it
+  if (c.hookStowed) {
+    const s = STOW();
+    const p = carrierToWorld(c, s.x, s.y, s.z);
+    Object.assign(c.hook, { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0 });
+    c.ropeLen = Math.hypot(tip.x - p.x, tip.y - p.y, tip.z - p.z);
+    c.ropeRate = 0;
+    c.tension = blk.mass * G;
+    if (c.hoistLever && !c.msg) say(c, 'Hook masih terkunci di bumper: lepas dulu (G / tombol Kunci hook).');
+    return;
+  }
 
   // hoist: rope from the drum; two-block switch stops hoisting up near the head; winch pull limit
   let hv = on ? c.hoistLever : 0;

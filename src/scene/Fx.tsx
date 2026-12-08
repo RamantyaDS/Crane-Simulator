@@ -5,7 +5,8 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { pads } from '../sim/crane';
 import { SPEC } from '../sim/spec';
-import { cr, onEvent } from '../store';
+import { cr, onEvent, useUI } from '../store';
+import { ZL_EXHAUST } from './Zoomlion';
 import { craneObj } from './Crane';
 
 const vert = /* glsl */ `
@@ -114,8 +115,16 @@ export function Fx() {
       st.ex += (20 + 40 * cr.load + 50 * st.soot) * dt;
       while (st.ex > 1) {
         st.ex -= 1;
-        a.set(-1.1, SPEC.deckY + 2.05, -SPEC.carrierLen / 2 + 1.6);
-        craneObj.carrier.localToWorld(a);
+        // the Zoomlion: the carrier stack while driving, the upper's two stacks while craning
+        if (SPEC.model === 'zoomlion') {
+          const craning = useUI.getState().mode === 'crane' && craneObj.upper;
+          const u = ZL_EXHAUST.upper[Math.random() < 0.5 ? 0 : 1];
+          if (craning) craneObj.upper!.localToWorld(a.set(u[0], u[1], u[2]));
+          else craneObj.carrier.localToWorld(a.set(...ZL_EXHAUST.carrier));
+        } else {
+          a.set(-1.1, SPEC.deckY + 2.05, -SPEC.carrierLen / 2 + 1.6);
+          craneObj.carrier.localToWorld(a);
+        }
         const dark = Math.min(1, st.soot + Math.max(0, cr.load - 0.6) * 2);
         emit(a, v.set(rnd(0.5), 1.6 + 1.6 * (cr.rpm / 2100), rnd(0.5)), { life: 3, s0: 0.25, s1: 2.2, a: 0.07 + 0.38 * dark, color: dark > 0.3 ? '#3a3632' : '#b9b7b2', rise: 0.3 });
       }

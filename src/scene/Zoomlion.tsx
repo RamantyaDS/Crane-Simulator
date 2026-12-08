@@ -14,9 +14,10 @@ import { Bake } from './Bake';
 import { craneObj, HookBlock, Lattice, RB, Ropes, sectionGeo } from './Crane';
 import { Box, Cyl, M, useCanvasTexture } from './parts';
 import { Wheel, type TyreSpec } from './tyre';
+import { CarrierCab, OperatorCab } from './zlCabs';
 
 const DECK = SPEC.deckY;
-const ZL_TYRE: TyreSpec = { R: SPEC.tyreR, W: SPEC.tyreW, rimR: 0.33, tread: 'lug', lugs: 18, label: '16.00R25  CRANE' };
+const ZL_TYRE: TyreSpec = { R: SPEC.tyreR, W: SPEC.tyreW, rimR: 0.4, tread: 'lug', lugs: 22, label: '16.00R25  CRANE' };
 
 // ---------- carrier ----------
 // Livery and layout from the user's ZAT40000H site photos: gunmetal carrier with a full-width driver's cab, light
@@ -65,6 +66,40 @@ function Ladder({ h, w = 0.45, m = M.steel, ...p }: { h: number; w?: number; m?:
   );
 }
 
+const PIPE = new THREE.MeshStandardMaterial({ color: '#d7dadc', metalness: 1, roughness: 0.2, side: THREE.DoubleSide });
+const SOOT = new THREE.MeshBasicMaterial({ color: '#0b0b0b', side: THREE.DoubleSide });
+/** Exhaust stack: an open chrome tube (you see into it), sooty inside, a lip at the top, a heat shield and clamps. */
+function Stack({ r, h, ...p }: { r: number; h: number } & JSX.IntrinsicElements['group']) {
+  return (
+    <group {...p}>
+      <mesh position={[0, h / 2, 0]} material={PIPE} castShadow>
+        <cylinderGeometry args={[r, r, h, 20, 1, true]} />
+      </mesh>
+      <mesh position={[0, h / 2, 0]} material={SOOT}>
+        <cylinderGeometry args={[r * 0.9, r * 0.9, h - 0.02, 20, 1, true]} />
+      </mesh>
+      <mesh position={[0, h - 0.25, 0]} rotation={[-Math.PI / 2, 0, 0]} material={SOOT}>
+        <circleGeometry args={[r * 0.9, 20]} />
+      </mesh>
+      <mesh position={[0, h, 0]} rotation={[Math.PI / 2, 0, 0]} material={PIPE}>
+        <torusGeometry args={[r, 0.012, 6, 20]} />
+      </mesh>
+      {/* perforated heat shield on the lower half, two clamps */}
+      <mesh position={[0, h * 0.35, 0]} material={M.black}>
+        <cylinderGeometry args={[r + 0.03, r + 0.03, h * 0.45, 20, 1, true]} />
+      </mesh>
+      {[0.15, 0.6].map((k) => (
+        <mesh key={k} position={[0, h * k, 0]} rotation={[Math.PI / 2, 0, 0]} material={M.steel}>
+          <torusGeometry args={[r + 0.035, 0.015, 6, 20]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Carrier and upper exhaust outlets (carrier frame / upper frame), for the smoke in Fx. */
+export const ZL_EXHAUST = { carrier: [-1.36, SPEC.deckY + 2.55, SPEC.carrierLen / 2 - 5.2] as const, upper: [[-2.65, SPEC.deckY + 3.3, -5.6] as const, [-2.0, SPEC.deckY + 3.3, -5.6] as const] };
+
 /** Handrail along z: posts and two rails. */
 function Rail({ z0, z1, h = 1.0, ...p }: { z0: number; z1: number; h?: number } & JSX.IntrinsicElements['group']) {
   const n = Math.max(2, Math.round((z1 - z0) / 1.5) + 1);
@@ -81,6 +116,8 @@ function Rail({ z0, z1, h = 1.0, ...p }: { z0: number; z1: number; h?: number } 
 }
 
 const CAB_Z = SPEC.carrierLen / 2 - 1.3; // full-width driver's cab
+/** Guide sheaves for the hoist ropes, upper frame: above and behind the boom foot, clear of it at any boom angle. */
+const GUIDE = { y: SPEC.deckY + 4.9, z: -4.3 };
 const ENGINE_Z = CAB_Z - 2.6; // engine module behind it
 
 function Carrier() {
@@ -109,60 +146,9 @@ function Carrier() {
           </group>
         )),
       )}
-      {/* full-width driver's cab: gunmetal, big two-piece windscreen, sun visor, light bar */}
+      {/* full-width driver's cab, lofted to the photos' shape */}
       <group position={[0, 0, CAB_Z]}>
-        <RB s={[2.98, 1.85, 2.4]} r={0.16} m={M.zlGun} position={[0, 2.27, 0]} />
-        <mesh position={[0, 2.62, 1.21]} rotation={[-0.06, 0, 0]} material={M.glass}>
-          <boxGeometry args={[2.6, 0.95, 0.02]} />
-        </mesh>
-        {[1, -1].map((s) => (
-          <mesh key={s} position={[s * 1.495, 2.62, 0.25]} material={M.glass}>
-            <boxGeometry args={[0.02, 0.8, 1.4]} />
-          </mesh>
-        ))}
-        {[3.12, 2.12].map((y) => (
-          <Box key={y} s={[2.66, 0.06, 0.04]} m={M.black} position={[0, y, 1.22]} />
-        ))}
-        {[-1.32, 0, 1.32].map((x) => (
-          <Box key={x} s={[0.06, 1.05, 0.04]} m={M.black} position={[x, 2.62, 1.22]} />
-        ))}
-        {[-0.65, 0.65].map((x) => (
-          <Box key={x} s={[0.03, 0.62, 0.02]} m={M.black} position={[x, 2.35, 1.25]} rotation={[0, 0, x > 0 ? 0.5 : -0.5]} />
-        ))}
-        <Box s={[2.9, 0.06, 0.32]} m={M.zlGunDark} position={[0, 3.18, 1.3]} />
-        <Box s={[2.2, 0.12, 0.25]} m={M.black} position={[0, 3.26, 0.9]} />
-        {[-0.8, -0.27, 0.27, 0.8].map((x) => (
-          <Box key={x} s={[0.3, 0.09, 0.04]} m={M.lens} position={[x, 3.26, 1.03]} />
-        ))}
-        {[-1.3, 1.3].map((x) => (
-          <Cyl key={x} r={0.08} l={0.13} m={M.amberLight} position={[x, 3.27, -0.9]} />
-        ))}
-        {/* grille, logo, headlamps under the windscreen */}
-        <Box s={[1.8, 0.62, 0.04]} m={M.zlGunDark} position={[0, 1.78, 1.21]} />
-        {Array.from({ length: 5 }, (_, i) => (
-          <Box key={i} s={[1.7, 0.04, 0.03]} m={M.black} position={[0, 1.55 + i * 0.12, 1.235]} />
-        ))}
-        <Text position={[0, 2.0, 1.25]} fontSize={0.16} color="#e8eaec" fontWeight={700}>
-          ZOOMLION
-        </Text>
-        {[-1.2, 1.2].map((x) => (
-          <group key={x}>
-            <Box s={[0.42, 0.18, 0.04]} m={M.lens} position={[x, 1.72, 1.22]} />
-            <Box s={[0.18, 0.1, 0.04]} m={M.amberLight} position={[x, 1.5, 1.22]} />
-          </group>
-        ))}
-        {/* mirrors on arms, steps and grab handles at both doors */}
-        {[1, -1].map((s) => (
-          <group key={s}>
-            <Cyl r={0.025} l={0.45} axis="x" m={M.black} position={[s * 1.72, 2.95, 1.0]} seg={6} />
-            <Box s={[0.08, 0.5, 0.26]} m={M.black} position={[s * 1.95, 2.65, 1.0]} />
-            {[0.75, 1.2].map((y) => (
-              <Box key={y} s={[0.4, 0.06, 0.65]} m={M.checker} position={[s * 1.52, y, 0.1]} />
-            ))}
-            <Cyl r={0.025} l={1.0} m={M.chrome} position={[s * 1.51, 2.4, -0.6]} seg={8} />
-            <Box s={[0.01, 1.6, 0.03]} m={M.black} position={[s * 1.495, 2.2, -0.7]} />
-          </group>
-        ))}
+        <CarrierCab />
       </group>
       {/* bumper with the warning plate and tow eyes */}
       <Box s={[2.98, 0.45, 0.35]} m={M.zlGunDark} position={[0, 0.95, F - 0.05]} />
@@ -173,7 +159,7 @@ function Carrier() {
         {[1, -1].map((s) =>
           Array.from({ length: 4 }, (_, i) => <Box key={`${s}${i}`} s={[0.03, 0.05, 1.6]} m={M.black} position={[s * 1.46, 0.25 + i * 0.15, 0]} />),
         )}
-        <Cyl r={0.1} l={0.5} m={M.chrome} position={[-1.1, 1.1, -0.9]} seg={10} />
+        <Stack r={0.11} h={1.65} position={[-1.36, 0.9, -1.3]} />
       </group>
       {/* deck plating and air tanks between the upper and the engine module, boom rest */}
       <Box s={[2.9, 0.04, 3.4]} m={M.checker} position={[0, DECK + 0.02, 4.4]} />
@@ -339,7 +325,7 @@ function Wheels() {
         [-1, 1].map((s) => (
           <group key={`${ai}${s}`} position={[(s * SPEC.track) / 2, SPEC.tyreR, z]} ref={keep(steer.current)} userData={{ z }}>
             <group ref={keep(spin.current)}>
-              <Wheel spec={ZL_TYRE} side={s as 1 | -1} rim={M.zlGunDark} />
+              <Wheel spec={ZL_TYRE} side={s as 1 | -1} rim={M.greyLight} />
             </group>
           </group>
         )),
@@ -368,6 +354,14 @@ function Upper() {
       {[-1.4, -0.3, 0.3, 1.4].map((x) => (
         <RB key={x} s={[0.22, 1.1, 1.2]} r={0.04} m={M.zlGunDark} position={[x, DECK + 1.25, 2.6]} />
       ))}
+      {/* rope guide: an A-frame behind the boom foot carries the sheaves that lead both hoist ropes up over the boom foot */}
+      {[-0.75, 0.75].map((x) => (
+        <RB key={x} s={[0.18, GUIDE.y - DECK - 1.6, 0.25]} r={0.03} m={M.zlGreenDark} position={[x, (GUIDE.y + DECK + 1.6) / 2, GUIDE.z]} rotation={[0, 0, x > 0 ? -0.12 : 0.12]} />
+      ))}
+      <Cyl r={0.06} l={1.4} axis="x" m={M.steel} position={[0, GUIDE.y, GUIDE.z]} />
+      {[-0.14, 0.14].map((x) => (
+        <Cyl key={x} r={0.32} l={0.1} axis="x" m={M.steel} position={[x, GUIDE.y, GUIDE.z]} seg={20} />
+      ))}
       {/* twin main winches behind the boom foot */}
       {[-5.9, -7.5].map((z) => (
         <group key={z} position={[0, DECK + 2.0, z]}>
@@ -381,18 +375,8 @@ function Upper() {
       <RB s={[1.5, 1.8, 4.0]} r={0.1} m={M.lbWhite} position={[-2.3, DECK + 1.5, -4.2]} />
       <Box s={[1.52, 0.12, 4.02]} m={M.zlGun} position={[-2.3, DECK + 1.1, -4.2]} />
       <group position={[2.15, DECK + 0.6, 1.0]}>
-        <RB s={[1.15, 2.1, 2.5]} r={0.1} m={M.lbWhite} position={[0, 1.05, 0]} />
-        <mesh position={[0, 1.35, 1.26]} rotation={[-0.2, 0, 0]} material={M.glass}>
-          <boxGeometry args={[1.0, 1.5, 0.02]} />
-        </mesh>
-        <mesh position={[0.58, 1.4, 0.2]} material={M.glass}>
-          <boxGeometry args={[0.02, 1.0, 1.7]} />
-        </mesh>
-        <mesh position={[0, 2.11, 0.4]} material={M.glass}>
-          <boxGeometry args={[0.9, 0.02, 1.3]} />
-        </mesh>
-        <Box s={[1.17, 0.1, 2.52]} m={M.zlGun} position={[0, 0.35, 0]} />
-        <Cyl r={0.08} l={0.14} m={M.amberLight} position={[0, 2.2, -0.9]} />
+        <OperatorCab />
+        <Box s={[1.17, 0.1, 2.52]} m={M.zlGun} position={[0, 0.3, 0]} />
       </group>
       <Box s={[0.9, 0.08, 1.4]} m={M.checker} position={[1.75, DECK + 0.62, 2.9]} />
       <UpperDetail />
@@ -406,29 +390,7 @@ function UpperDetail() {
   const top = DECK + 1.6;
   return (
     <group>
-      <group position={[2.15, DECK + 0.6, 1.0]}>
-        {[2.08, 0.62].map((y) => (
-          <Box key={y} s={[1.1, 0.05, 0.05]} m={M.black} position={[0, y, 1.24 + (2.08 - y) * 0.2]} />
-        ))}
-        {[-0.53, 0.53].map((x) => (
-          <Box key={x} s={[0.05, 1.55, 0.05]} m={M.black} position={[x, 1.35, 1.4]} rotation={[-0.2, 0, 0]} />
-        ))}
-        <Box s={[0.03, 0.75, 0.02]} m={M.black} position={[0.1, 1.0, 1.42]} rotation={[-0.2, 0, 0.4]} />
-        {[-0.45, 0.45].map((x) => (
-          <group key={x}>
-            <Box s={[0.04, 0.04, 2.3]} m={M.hookYellow} position={[x, 2.38, 0]} />
-            {[-1.0, 1.0].map((z) => (
-              <Box key={z} s={[0.04, 0.28, 0.04]} m={M.hookYellow} position={[x, 2.24, z]} />
-            ))}
-          </group>
-        ))}
-        {[-0.3, 0.3].map((x) => (
-          <Box key={x} s={[0.2, 0.13, 0.1]} m={M.lens} position={[x, 2.22, 1.2]} />
-        ))}
-        <Box s={[0.03, 0.04, 0.25]} m={M.chrome} position={[0.59, 1.1, -0.5]} />
-        <Box s={[0.01, 1.9, 0.03]} m={M.black} position={[0.58, 1.05, -0.95]} />
-        <Box s={[0.5, 0.05, 0.6]} m={M.checker} position={[0.8, -0.25, -0.5]} />
-      </group>
+      <Box s={[0.5, 0.05, 0.6]} m={M.checker} position={[2.95, DECK + 0.35, 0.5]} />
       {/* power pack: louvres, door seams, exhausts, name */}
       {[-3.2, -5.2].map((z) =>
         Array.from({ length: 7 }, (_, i) => <Box key={`${z}${i}`} s={[0.04, 0.05, 1.5]} m={M.black} position={[-3.06, DECK + 1.0 + i * 0.13, z]} />),
@@ -437,10 +399,7 @@ function UpperDetail() {
         <Box key={z} s={[0.01, 1.5, 0.03]} m={M.black} position={[-3.055, DECK + 1.5, z]} />
       ))}
       {[-2.65, -2.0].map((x) => (
-        <group key={x}>
-          <Cyl r={0.1} l={0.9} m={M.chrome} position={[x, DECK + 2.75, -5.6]} seg={12} />
-          <Cyl r={0.12} l={0.06} m={M.black} position={[x, DECK + 3.2, -5.6]} seg={12} />
-        </group>
+        <Stack key={x} r={0.1} h={1.0} position={[x, DECK + 2.3, -5.6]} />
       ))}
       <Text position={[-3.07, DECK + 2.05, -4.2]} rotation={[0, -Math.PI / 2, 0]} fontSize={0.34} color="#1d6fb8" fontWeight={700}>
         ZOOMLION
@@ -658,7 +617,10 @@ function Boom() {
       const x = k ? 0.35 : -0.35;
       drum.set(x, DECK + 2.0 + 0.78 - SPEC.pin.y, z - SPEC.pin.z);
       const r0 = roller.clone().setX(x * 0.4);
-      if (leads.current[k]) placeRope(leads.current[k], drum, r0);
+      // drum → guide sheave (top of it) → roller on the base section → head
+      tmp.c.set(x * 0.4, GUIDE.y + 0.3 - SPEC.pin.y, GUIDE.z - SPEC.pin.z);
+      if (leads.current[k]) placeRope(leads.current[k], drum, tmp.c);
+      if (leads.current[k + 4]) placeRope(leads.current[k + 4], tmp.c, r0);
       top.set(x * 0.4, ry, rz);
       tmp.a.set(x * 0.4, 1.35 + 0.42, headZ - 0.5);
       if (leads.current[k + 2]) placeRope(leads.current[k + 2], top, tmp.a);
@@ -717,7 +679,7 @@ function Boom() {
           ))}
         </group>
       </group>
-      {[0, 1].map((i) => (
+      {[0, 1, 4, 5].map((i) => (
         <mesh key={i} ref={(el) => el && (leads.current[i] = el)} material={M.rope}>
           <cylinderGeometry args={[0.022, 0.022, 1, 6]} />
         </mesh>

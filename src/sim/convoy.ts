@@ -197,7 +197,7 @@ export function initConvoy(c: Crane) {
   cv.cars = [mk('patwal', 75, 0.45, 1.1), mk('pilot', 42, 1.0, 2.4), mk('rear', -34, 1.0, 2.4), mk('cw', -58, 1.3, 6.2), mk('cw', -78, 1.3, 6.2)];
   // the counterweight travels on the trucks
   // the counterweight travels on the trucks; a light block for 64 t girders
-  Object.assign(c, { cw: 0, cwTarget: 0, block: 'b1', parts: 2 });
+  Object.assign(c, { cw: 0, cwTarget: 0, block: 'b1', parts: 2, hookStowed: true });
   const s0 = 110; // room behind for the rear car and the counterweight trucks
   const p = routeAt(s0);
   Object.assign(c, { x: p.x, z: p.z, heading: p.heading });
@@ -244,8 +244,8 @@ function makeCallouts() {
       }
     }
   };
-  for (const j of CITY_DATA.jpo) if (j.k === 'footway') over(j.p, 'jpo', `JPO di depan, tinggi bebas 6 m: boom rata di atas penyangga, aman. Tetap di tengah lajur.`);
-  for (const r of CITY_DATA.roads) if (r.b && Math.max(...r.p.map((q) => q[2])) > 5) over(r.p.map(([x, z]) => [x, z] as [number, number]), r.k === 'motorway' ? 'tol' : 'fly', r.k === 'motorway' ? 'Masuk kolong Tol Cawang–Pluit. Awas tiang tol di median, jaga jarak kanan.' : `Kolong ${r.n ? r.n.replace('Jalan ', 'Jl. ') : 'flyover'}: tinggi bebas ±6,4 m, aman.`);
+  for (const j of CITY_DATA.jpo) if (j.k === 'footway') over(j.p, 'jpo', `JPO di depan, tinggi bebas 8,6 m, crane 7,8 m: aman kalau boom tetap rata. Tetap di tengah lajur.`);
+  for (const r of CITY_DATA.roads) if (r.b && Math.max(...r.p.map((q) => q[2])) > 5) over(r.p.map(([x, z]) => [x, z] as [number, number]), r.k === 'motorway' ? 'tol' : 'fly', r.k === 'motorway' ? 'Masuk kolong Tol Cawang–Pluit. Awas tiang tol di median, jaga jarak kanan.' : `Kolong ${r.n ? r.n.replace('Jalan ', 'Jl. ') : 'flyover'}: tinggi bebas ±8,7 m, aman kalau boom tetap rata.`);
   out.push({ s: S[S.length - 1] - 260, key: 'near', from: 'Pengawas', text: 'Area kerja flyover Latumenten 250 m lagi. Jalur sudah ditutup. Lewati pier-pier flyover pelan, berhenti di kotak kuning LIFT PLAN.' });
   return out.sort((a, b) => a.s - b.s);
 }

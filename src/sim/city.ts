@@ -44,11 +44,13 @@ export const DECK = { x: 58.7, z: 15, dx: -0.4, dz: 0.917 };
   DECK.dz /= L;
 }
 export const SPAN = 30; // m, pier to pier over the two tracks (est.: the skewed crossing of both tracks fits in 30 m)
-export const CAP_Y = 7.4; // m, top of the pier crosshead / bearings (est.: ≥ 6.5 m under the girder over the KRL catenary)
+export const CAP_Y = 10; // m, top of the pier crosshead / bearings (est.; the crane passes under the crossheads)
 export const GIRDER = { len: 30, h: 2.1, w: 2.0, kg: 64000 }; // PCU girder H-2100, ±0.85 m² × 2.5 t/m³ × 30 m (est.)
 /** Lateral offsets of the four girders across the 11 m deck. */
 export const GIRDER_OFF = [-4.2, -1.4, 1.4, 4.2];
 export const DECK_W = 11;
+/** Half width of the pier crossheads: a little wider than the deck, so the outer girders have room to land. */
+export const CAP_HALF = 6.2;
 /** Point along the deck centreline (s from the crossing, + south) and across it (o, + east). */
 export function deckAt(s: number, o = 0) {
   return { x: DECK.x + DECK.dx * s + DECK.dz * o, z: DECK.z + DECK.dz * s - DECK.dx * o };
@@ -59,7 +61,7 @@ export const DECK_YAW = Math.atan2(-DECK.dz, DECK.dx);
  *  again near Jl. Kyai Tapa. */
 export const DECK_S0 = -336;
 export const DECK_S1 = 510;
-const RAMP = 0.055;
+const RAMP = 0.08;
 /** Top of the deck slab at s (ramps at both ends). */
 export const deckTop = (s: number) => Math.max(0, Math.min(CAP_Y + GIRDER.h + 0.25, (s - DECK_S0) * RAMP, (DECK_S1 - s) * RAMP));
 /** Piers every 35 m from the rail span outwards, where the deck stands high enough to need one. North of the rails only
@@ -113,7 +115,7 @@ export const TRACKS: [number, number][][] = [
     [1200, -172],
   ],
 ];
-export const JPO_Y = 6.0; // soffit of the pedestrian bridges (est.; Jakarta's minimum is 5.1 m)
+export const JPO_Y = 8.6; // soffit of the pedestrian bridges (raised: the crane model with its folded masts stands ±7.8 m)
 export const CATENARY_Y = 5.6; // contact wire height (KRL 1 500 V DC)
 export const KRL_CLEAR = 6.6; // nothing may hang lower than this over a track while a train comes
 
@@ -152,7 +154,8 @@ function prepareRoute(d: CityData) {
       w.push(d.routeW[i]);
     }
   }
-  const side = 4.8;
+  // beside a pier the lanes keep clear of its column; under a low crosshead (ramp) clear of the crosshead too
+  const sideAt = (s: number) => (pierCap(s) - 1.8 < 8.2 ? CAP_HALF + 2 : 4.8);
   for (const p of out) {
     const rx = p[0] - DECK.x;
     const rz = p[1] - DECK.z;
@@ -160,8 +163,9 @@ function prepareRoute(d: CityData) {
     const o = rx * DECK.dz - rz * DECK.dx;
     // only beside a pier: pushed out to the side it is already on (the lanes pass the piers left and right; in the
     // gaps between piers the road may cross under the deck line)
-    const near = PIERS.some((ps) => Math.abs(ps - s) < 10);
-    if (near && Math.abs(o) < side) {
+    const pier = PIERS.find((ps) => Math.abs(ps - s) < 10);
+    const side = pier === undefined ? 0 : sideAt(pier);
+    if (pier !== undefined && Math.abs(o) < side) {
       const q = deckAt(s, o < 0 ? -side : side);
       p[0] = q.x;
       p[1] = q.z;
@@ -256,7 +260,7 @@ export function applyCity() {
     const p = deckAt(s);
     const cap = pierCap(s);
     OBSTACLES.push(box(`pier flyover${s}`, p.x, p.z, 1.1, 1.1, DECK_YAW, 0, cap - 1.8));
-    OBSTACLES.push(box(`kepala pier${s}`, p.x, p.z, 1.6, DECK_W / 2, DECK_YAW, cap - 1.8, cap));
+    OBSTACLES.push(box(`kepala pier${s}`, p.x, p.z, 1.6, CAP_HALF, DECK_YAW, cap - 1.8, cap));
   }
   // the finished deck south of the rail span
   for (let s = SPAN / 2; s < DECK_S1 - 20; s += 20) {
@@ -267,7 +271,7 @@ export function applyCity() {
   for (const s of [-SPAN / 2, SPAN / 2]) {
     // crosshead: girders of this span sit on its inner half (the bearings), set-down height CAP_Y
     const p = deckAt(s - Math.sign(s) * 1.0);
-    SURFACES.push({ id: `bearing${s}`, b: box(`bearing${s}`, p.x, p.z, 2.4, DECK_W / 2, DECK_YAW, 0, CAP_Y), y: CAP_Y });
+    SURFACES.push({ id: `bearing${s}`, b: box(`bearing${s}`, p.x, p.z, 2.4, CAP_HALF, DECK_YAW, 0, CAP_Y), y: CAP_Y });
   }
   // toll viaduct piers and the elevated decks, from the OSM roads that stand high
   for (const r of d.roads) {
