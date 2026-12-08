@@ -77,7 +77,7 @@ function loft(rings: Ring[]) {
 
 /** A flat panel on the face of edge i between rings ra and rb: along the edge from t0 to t1, up from fa to fb, pushed
  *  `out` metres off the face. Glass, fascia and colour flashes are drawn this way. */
-function panel(t: Tris, rings: Ring[], ra: number, rb: number, i: number, t0: number, t1: number, fa: number, fb: number, out = 0.012) {
+function panel(t: Tris, rings: Ring[], ra: number, rb: number, i: number, t0: number, t1: number, fa: number, fb: number, out = 0.012, inward = false) {
   const n = rings[0].p.length;
   const j = (i + 1) % n;
   const [ox, oz] = edgeOut(rings, i);
@@ -89,7 +89,7 @@ function panel(t: Tris, rings: Ring[], ra: number, rb: number, i: number, t0: nu
     const pb = [B.p[i][0] + (B.p[j][0] - B.p[i][0]) * s, B.p[i][1] + (B.p[j][1] - B.p[i][1]) * s];
     return [pa[0] + (pb[0] - pa[0]) * f + ox * out, A.y + (B.y - A.y) * f, pa[1] + (pb[1] - pa[1]) * f + oz * out];
   };
-  t.quad(at(fa, t0), at(fa, t1), at(fb, t1), at(fb, t0), [ox, 0, oz]);
+  t.quad(at(fa, t0), at(fa, t1), at(fb, t1), at(fb, t0), inward ? [-ox, 0, -oz] : [ox, 0, oz]);
 }
 
 // ---------- carrier cab ----------
@@ -271,6 +271,161 @@ const OP_RINGS: Ring[] = [
   },
 ];
 
+const TRIM = new THREE.MeshStandardMaterial({ color: '#3b3f44', roughness: 0.9, side: THREE.FrontSide });
+const FRAME = new THREE.MeshStandardMaterial({ color: '#202327', metalness: 0.3, roughness: 0.6 });
+const MAT = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: 0.95 });
+const SEAT = new THREE.MeshStandardMaterial({ color: '#25272a', roughness: 0.85 });
+
+/** A bar from a to b (cab frame), square section w. */
+function Strut({ a, b, w, m = FRAME }: { a: number[]; b: number[]; w: number; m?: THREE.Material }) {
+  const { pos, quat, len } = useMemo(() => {
+    const A = new THREE.Vector3(...a);
+    const B = new THREE.Vector3(...b);
+    const d = B.clone().sub(A);
+    return { pos: A.clone().add(B).multiplyScalar(0.5), quat: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), len: d.length() };
+  }, [a, b]);
+  return (
+    <mesh position={pos} quaternion={quat} material={m}>
+      <boxGeometry args={[w, len, w]} />
+    </mesh>
+  );
+}
+
+/** The crane control display: load chart readout, boom diagram, bars (static picture, lit). */
+function useScreen() {
+  return useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 160;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#0b1a24';
+    g.fillRect(0, 0, 256, 160);
+    g.fillStyle = '#9bd12a';
+    g.font = 'bold 16px sans-serif';
+    g.fillText('ZOOMLION  RCL', 10, 22);
+    g.strokeStyle = '#4fc3f7';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(30, 135);
+    g.lineTo(150, 50);
+    g.stroke();
+    g.fillStyle = '#e8eaec';
+    g.font = '13px sans-serif';
+    for (const [i, t] of ['Beban', 'Radius', 'Sudut', 'Panjang'].entries()) g.fillText(t, 165, 60 + i * 22);
+    g.fillStyle = '#2fd27a';
+    g.fillRect(10, 145, 160, 8);
+    g.fillStyle = '#ffc21a';
+    g.fillRect(170, 145, 40, 8);
+    g.fillStyle = '#ff3b2f';
+    g.fillRect(210, 145, 36, 8);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.9, roughness: 0.3 });
+  }, []);
+}
+
+/** Inside the operator's cab, as the cab camera sees it: lined walls under the windows and on the back, the window
+ *  frames and pillars, roof liner round the roof window, floor mat, the seat between two consoles with joysticks, the
+ *  display pod at the front right, pedals and the sun blind. */
+function OperatorInterior() {
+  const screen = useScreen();
+  const g = useMemo(() => {
+    const lin = new Tris();
+    const R = OP_RINGS;
+    // back wall, the solid parts of the side walls, the low walls under the belt line and under the floor window
+    panel(lin, R, 0, 3, 5, 0, 1, 0, 1, -0.03, true);
+    panel(lin, R, 1, 2, 0, 0, 0.3, 0, 1, -0.03, true);
+    panel(lin, R, 1, 2, 4, 0.45, 1, 0, 1, -0.03, true);
+    for (const e of [0, 1, 3, 4]) panel(lin, R, 0, 1, e, 0, 1, 0, 1, -0.03, true);
+    panel(lin, R, 0, 1, 2, 0, 1, 0, 0.2, -0.03, true);
+    // floor
+    const floor = new Tris();
+    const p0 = R[0].p;
+    const tris = THREE.ShapeUtils.triangulateShape(
+      p0.map(([x, z]) => new THREE.Vector2(x, z)),
+      [],
+    );
+    for (const [a, b, c] of tris) floor.tri([p0[a][0] * 0.96, 0.32, p0[a][1] * 0.97], [p0[b][0] * 0.96, 0.32, p0[b][1] * 0.97], [p0[c][0] * 0.96, 0.32, p0[c][1] * 0.97], [0, 1, 0]);
+    return { lin: lin.geometry(), floor: floor.geometry() };
+  }, []);
+  // frame bars: pillars at the corners, belt line, roof rail, floor window sill (just inside the shell)
+  const R = OP_RINGS;
+  const P = (r: number, i: number) => {
+    const [x, z] = R[r].p[i];
+    return [x * 0.95, R[r].y, z * 0.96 - 0.01];
+  };
+  const bars: [number[], number[], number][] = [];
+  for (const i of [1, 2, 3, 4]) bars.push([P(1, i), P(2, i), 0.045]);
+  for (const i of [0, 5]) bars.push([P(0, i), P(2, i), 0.08]);
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    bars.push([P(1, i), P(1, j), 0.035]);
+    bars.push([P(2, i), P(2, j), 0.045]);
+  }
+  bars.push([P(0, 2), P(0, 3), 0.035]);
+  // the door's rear post on the inboard side, the big window's rear post on the outboard side
+  const at = (i: number, t: number, r: number) => {
+    const a = R[r].p[i];
+    const b = R[r].p[(i + 1) % 6];
+    return [(a[0] + (b[0] - a[0]) * t) * 0.95, R[r].y, (a[1] + (b[1] - a[1]) * t) * 0.96];
+  };
+  bars.push([at(4, 0.46, 1), at(4, 0.46, 2), 0.045]);
+  bars.push([at(0, 0.29, 1), at(0, 0.29, 2), 0.045]);
+  return (
+    <group>
+      <mesh geometry={g.lin} material={TRIM} />
+      <mesh geometry={g.floor} material={MAT} />
+      {bars.map(([a, b, w], i) => (
+        <Strut key={i} a={a} b={b} w={w} />
+      ))}
+      {/* roof liner round the roof window */}
+      <Box s={[1.04, 0.03, 0.42]} m={TRIM} position={[0, 2.05, -1.0]} />
+      <Box s={[1.04, 0.03, 0.2]} m={TRIM} position={[0, 2.05, 0.82]} />
+      {[-1, 1].map((k) => (
+        <Box key={k} s={[0.17, 0.03, 1.28]} m={TRIM} position={[k * 0.44 + 0.04, 2.05, 0.08]} />
+      ))}
+      {/* seat on its pedestal, headrest */}
+      <Box s={[0.3, 0.38, 0.3]} m={FRAME} position={[0, 0.52, -0.2]} />
+      <Box s={[0.54, 0.14, 0.52]} r={0.05} m={SEAT} position={[0, 0.78, -0.15]} />
+      <Box s={[0.52, 0.74, 0.13]} r={0.05} m={SEAT} position={[0, 1.2, -0.45]} rotation={[-0.15, 0, 0]} />
+      <Box s={[0.3, 0.2, 0.1]} r={0.04} m={SEAT} position={[0, 1.66, -0.53]} rotation={[-0.15, 0, 0]} />
+      {/* consoles with the joysticks (left: swing / telescope, right: luffing / hoist) and switch panels */}
+      {[1, -1].map((k) => (
+        <group key={k} position={[k * 0.38, 0, 0]}>
+          <Box s={[0.2, 0.42, 0.7]} r={0.03} m={FRAME} position={[0, 0.6, 0.0]} />
+          <Box s={[0.2, 0.06, 0.32]} r={0.02} m={SEAT} position={[0, 0.84, -0.2]} />
+          <Box s={[0.16, 0.02, 0.26]} m={M.dash} position={[0, 0.82, 0.18]} />
+          <Cyl r={0.018} l={0.16} m={M.black} position={[0, 0.92, 0.12]} seg={8} />
+          <Box s={[0.06, 0.1, 0.06]} r={0.02} m={M.black} position={[0, 1.02, 0.12]} />
+          {[-0.05, 0, 0.05].map((z) => (
+            <Box key={z} s={[0.03, 0.015, 0.025]} m={M.amberLight} position={[k * -0.04, 0.835, 0.25 + z]} />
+          ))}
+        </group>
+      ))}
+      {/* display pod at the front right, the camera monitor on the pillar above it */}
+      <group position={[-0.32, 1.05, 0.78]} rotation={[-0.45, 0.35, 0]}>
+        <Box s={[0.36, 0.25, 0.08]} r={0.02} m={FRAME} />
+        <mesh position={[0, 0, -0.045]} rotation={[0, Math.PI, 0]} material={screen}>
+          <planeGeometry args={[0.32, 0.2]} />
+        </mesh>
+      </group>
+      <Box s={[0.3, 0.3, 0.4]} m={FRAME} position={[-0.38, 0.75, 0.75]} />
+      <group position={[-0.44, 1.98, 0.62]} rotation={[0.45, 0.6, 0]}>
+        <Box s={[0.2, 0.14, 0.05]} m={FRAME} />
+        <mesh position={[0, 0, -0.03]} rotation={[0, Math.PI, 0]} material={M.dash}>
+          <planeGeometry args={[0.17, 0.11]} />
+        </mesh>
+      </group>
+      {/* pedals, sun blind roll, interior lamp */}
+      {[-0.12, 0.12].map((x) => (
+        <Box key={x} s={[0.1, 0.03, 0.2]} m={M.black} position={[x, 0.42, 0.85]} rotation={[0.5, 0, 0]} />
+      ))}
+      <Cyl r={0.035} l={0.85} axis="x" m={FRAME} position={[0, 2.0, 0.9]} seg={10} />
+      <Box s={[0.18, 0.02, 0.1]} m={M.lens} position={[0, 2.035, -0.3]} />
+    </group>
+  );
+}
+
 export function OperatorCab() {
   const g = useMemo(() => {
     const body = loft(OP_RINGS);
@@ -292,6 +447,7 @@ export function OperatorCab() {
       <mesh geometry={g.body} material={M.lbWhite} castShadow receiveShadow />
       <mesh geometry={g.glass} material={M.glassDark} />
       <mesh geometry={g.lime} material={M.zlGreen} />
+      <OperatorInterior />
       <mesh position={[0.04, 2.225, 0.2]} rotation={[-Math.PI / 2, 0, 0]} material={M.glassDark}>
         <planeGeometry args={[0.7, 1.1]} />
       </mesh>

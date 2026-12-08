@@ -75,13 +75,15 @@ const UPPER: Record<string, Lamp[]> = {
     ['strobe', 0, 10.2, SPEC.cwArm - 0.8],
   ],
   zoomlion: [
-    ['beacon', 2.15, 5.15, 1.2],
-    ['green', 1.85, 5.05, 2.4],
-    ['amber', 2.15, 5.05, 2.4],
-    ['red', 2.45, 5.05, 2.4],
+    // on the operator cab's roof (roof at 5.0 m, its front edge at z ≈ 1.9): beacon behind, RCL lamps and the work
+    // flood along the front edge, above the windscreen and out of the operator's view
+    ['beacon', 2.15, 5.15, -0.1],
+    ['green', 1.9, 5.1, 1.65],
+    ['amber', 2.15, 5.1, 1.65],
+    ['red', 2.4, 5.1, 1.65],
     ['beacon', -1.6, 5.4, -4.2],
     ['strobe', 0, 5.4, -6.0],
-    ['flood', 2.15, 4.6, 2.7],
+    ['flood', 2.15, 5.12, 1.25],
   ],
   linkbelt: [
     ['beacon', 1.15, 4.55, 1.0],

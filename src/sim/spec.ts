@@ -134,7 +134,7 @@ const ZOOMLION: Spec = {
   cwBox: { x: 2.8, z: 2.0, y0: 3.0, y1: 7.0 },
   deflRef: 95.4,
   deflK: 0.2,
-  cabEye: [2.15, 4.3, 1.9],
+  cabEye: [2.15, 4.38, 1.15], // seated, a little back from the windscreen
   idleRpm: 700,
   maxRpm: 1900,
   topSpeed: 70 / 3.6,

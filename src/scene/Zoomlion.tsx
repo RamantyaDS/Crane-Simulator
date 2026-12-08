@@ -97,8 +97,8 @@ function Stack({ r, h, ...p }: { r: number; h: number } & JSX.IntrinsicElements[
   );
 }
 
-/** Carrier and upper exhaust outlets (carrier frame / upper frame), for the smoke in Fx. */
-export const ZL_EXHAUST = { carrier: [-1.3, 3.45, SPEC.carrierLen / 2 - 1.3 - 1.42] as const, upper: [-2.3, SPEC.deckY + 3.4, -5.6] as const };
+/** The exhaust outlet (upper frame, on the power pack at the back), for the smoke in Fx. */
+export const ZL_EXHAUST = [-2.3, SPEC.deckY + 3.5, -5.6] as const;
 
 /** Handrail along z: posts and two rails. */
 function Rail({ z0, z1, h = 1.0, ...p }: { z0: number; z1: number; h?: number } & JSX.IntrinsicElements['group']) {
@@ -146,11 +146,9 @@ function Carrier() {
           </group>
         )),
       )}
-      {/* full-width driver's cab, lofted to the photos' shape; the exhaust stack rises behind its right rear corner */}
+      {/* full-width driver's cab, lofted to the photos' shape */}
       <group position={[0, 0, CAB_Z]}>
         <CarrierCab />
-        <Stack r={0.12} h={2.15} position={[-1.3, 1.25, -1.42]} />
-        <RB s={[0.12, 0.5, 0.12]} r={0.02} m={M.black} position={[-1.3, 2.2, -1.32]} />
       </group>
       {/* bumper with the warning plate and tow eyes */}
       <Box s={[2.98, 0.45, 0.35]} m={M.zlGunDark} position={[0, 0.95, F - 0.05]} />
@@ -462,7 +460,7 @@ function UpperDetail() {
       {[-2.4, -4.2, -6.0].map((z) => (
         <Box key={z} s={[0.01, 1.5, 0.03]} m={M.black} position={[-3.055, DECK + 1.5, z]} />
       ))}
-      <Stack r={0.13} h={1.1} position={[-2.3, DECK + 2.3, -5.6]} />
+      <Stack r={0.15} h={1.2} position={[-2.3, DECK + 2.3, -5.6]} />
       <Text position={[-3.07, DECK + 2.05, -4.2]} rotation={[0, -Math.PI / 2, 0]} fontSize={0.34} color="#1d6fb8" fontWeight={700}>
         ZOOMLION
       </Text>

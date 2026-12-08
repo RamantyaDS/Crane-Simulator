@@ -5,7 +5,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { pads } from '../sim/crane';
 import { SPEC } from '../sim/spec';
-import { cr, onEvent, useUI } from '../store';
+import { cr, onEvent } from '../store';
 import { ZL_EXHAUST } from './Zoomlion';
 import { craneObj } from './Crane';
 
@@ -40,7 +40,7 @@ interface P {
   rise: number;
 }
 
-const N = 500;
+const N = 900;
 const rnd = (a: number) => (Math.random() - 0.5) * a;
 
 export function Fx() {
@@ -112,21 +112,19 @@ export function Fx() {
       const rise = (cr.rpm - st.lastRpm) / Math.max(dt, 1e-3);
       if (rise > 700) st.soot = Math.min(1, st.soot + dt * 4);
       st.soot = Math.max(0, st.soot - dt * 0.7);
-      st.ex += (20 + 40 * cr.load + 50 * st.soot) * dt;
+      const zl = SPEC.model === 'zoomlion';
+      st.ex += (zl ? 40 + 70 * cr.load + 80 * st.soot : 20 + 40 * cr.load + 50 * st.soot) * dt;
       while (st.ex > 1) {
         st.ex -= 1;
-        // the Zoomlion: the carrier stack while driving, the upper's two stacks while craning
-        if (SPEC.model === 'zoomlion') {
-          const craning = useUI.getState().mode === 'crane' && craneObj.upper;
-          const u = ZL_EXHAUST.upper;
-          if (craning) craneObj.upper!.localToWorld(a.set(u[0], u[1], u[2]));
-          else craneObj.carrier.localToWorld(a.set(...ZL_EXHAUST.carrier));
-        } else {
+        // the Zoomlion: its one stack on the power pack at the back of the upper, a thick plume
+        if (zl && craneObj.upper) craneObj.upper.localToWorld(a.set(...ZL_EXHAUST));
+        else {
           a.set(-1.1, SPEC.deckY + 2.05, -SPEC.carrierLen / 2 + 1.6);
           craneObj.carrier.localToWorld(a);
         }
         const dark = Math.min(1, st.soot + Math.max(0, cr.load - 0.6) * 2);
-        emit(a, v.set(rnd(0.5), 1.6 + 1.6 * (cr.rpm / 2100), rnd(0.5)), { life: 3, s0: 0.25, s1: 2.2, a: 0.07 + 0.38 * dark, color: dark > 0.3 ? '#3a3632' : '#b9b7b2', rise: 0.3 });
+        if (zl) emit(a, v.set(rnd(0.6), 2.2 + 2.0 * (cr.rpm / 1900), rnd(0.6)), { life: 4.5, s0: 0.4, s1: 3.6, a: 0.18 + 0.4 * dark, color: dark > 0.3 ? '#2f2c29' : '#a9a7a2', rise: 0.35 });
+        else emit(a, v.set(rnd(0.5), 1.6 + 1.6 * (cr.rpm / 2100), rnd(0.5)), { life: 3, s0: 0.25, s1: 2.2, a: 0.07 + 0.38 * dark, color: dark > 0.3 ? '#3a3632' : '#b9b7b2', rise: 0.3 });
       }
     }
     st.lastRpm = cr.rpm;

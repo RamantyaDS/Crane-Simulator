@@ -2,7 +2,7 @@
 // busway, the elevated toll road and flyovers on their piers, kampung houses and ruko extruded from their footprints
 // (heights from the levels, else estimated), roof water tanks, the KRL tracks with catenary and Grogol station, the
 // flyover under construction with its piers, the work zone, and the trees and lamps along the route.
-import { Text } from '@react-three/drei';
+import { Billboard, Text } from '@react-three/drei';
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { CAP_HALF, TRAILER_LEN, CATENARY_Y, CITY_DATA, DECK, DECK_S0, DECK_S1, DECK_W, DECK_YAW, GIRDER, JPO_Y, PIERS, SPAN, STREET, TRACKS, TRAILERS, WORK_SPOT, deckAt, deckTop, pierCap } from '../../sim/city';
@@ -444,12 +444,17 @@ function WorkZone({ m }: { m: Mats }) {
           LIFT PLAN
         </Text>
       </group>
-      <Text position={[TRAILERS[0].x, 7, TRAILERS[0].z - 6]} fontSize={1.4} color="#ffd21a" outlineWidth={0.05} outlineColor="#222">
-        Girder PCU 30 m
-      </Text>
-      <Text position={[DECK.x, 12, DECK.z]} fontSize={2} color="#ffd21a" outlineWidth={0.05} outlineColor="#222">
-        Bentang rel KRL (30 m)
-      </Text>
+      {/* labels turn to face the camera */}
+      <Billboard position={[TRAILERS[0].x, 7, TRAILERS[0].z - 6]}>
+        <Text fontSize={1.4} color="#ffd21a" outlineWidth={0.05} outlineColor="#222">
+          Girder PCU 30 m
+        </Text>
+      </Billboard>
+      <Billboard position={[DECK.x, 14, DECK.z]}>
+        <Text fontSize={2} color="#ffd21a" outlineWidth={0.05} outlineColor="#222">
+          Bentang rel KRL (30 m)
+        </Text>
+      </Billboard>
     </group>
   );
 }
