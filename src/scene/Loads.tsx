@@ -431,7 +431,52 @@ function Tailing({ L }: { L: LoadState }) {
   );
 }
 
+/** PCU (precast concrete U) girder: an open U section with sloped webs and top flanges, solid end diaphragms, the
+ *  two lifting loops and the strands' anchor heads at the ends. Base on y = 0, along local x. */
+function Girder({ d }: { d: LoadDef }) {
+  const [len, h, w] = d.size;
+  const geo = useMemo(() => {
+    const s = new THREE.Shape();
+    const bot = w * 0.62;
+    const top = w * 0.5 + 0.25;
+    const t = 0.18; // web
+    // outer U with the top flanges, then back along the inside (one closed outline)
+    s.moveTo(-bot / 2, 0);
+    s.lineTo(bot / 2, 0);
+    s.lineTo(w / 2, h - 0.2);
+    s.lineTo(top, h - 0.2);
+    s.lineTo(top, h);
+    s.lineTo(w / 2 - t, h);
+    s.lineTo(bot / 2 - t, 0.22);
+    s.lineTo(-bot / 2 + t, 0.22);
+    s.lineTo(-w / 2 + t, h);
+    s.lineTo(-top, h);
+    s.lineTo(-top, h - 0.2);
+    s.lineTo(-w / 2, h - 0.2);
+    s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: len - 1.6, bevelEnabled: false });
+    g.translate(0, 0, -(len - 1.6) / 2);
+    g.rotateY(Math.PI / 2);
+    return g;
+  }, [len, h, w]);
+  return (
+    <group>
+      <mesh geometry={geo} material={C.concrete} castShadow receiveShadow />
+      {/* solid end blocks with the strand anchors */}
+      {[-1, 1].map((e) => (
+        <group key={e} position={[e * (len / 2 - 0.4), 0, 0]}>
+          <Box s={[0.8, h, w * 0.92]} m={C.concrete} position={[0, h / 2, 0]} />
+          {[-0.35, 0, 0.35].map((z) => [0.35, 0.75].map((y) => <Cyl key={`${z}${y}`} r={0.07} l={0.06} axis="x" m={C.steel} position={[e * 0.42, y, z]} seg={8} />))}
+        </group>
+      ))}
+      {/* lifting loops (strand loops cast in the top) */}
+      {d.points.map(([x], i) => [-0.45, 0.45].map((z) => <Cyl key={`${i}${z}`} r={0.1} l={0.04} axis="z" m={C.steel} position={[x, h + 0.08, z]} seg={8} />))}
+    </group>
+  );
+}
+
 function LoadMesh({ d }: { d: LoadDef }) {
+  if (d.look === 'girder') return <Girder d={d} />;
   if (d.upend) return <Vessel d={d} />;
   if (d.look === 'blade') return <Blade d={d} />;
   if (d.look === 'nacelle') return <Nacelle d={d} />;

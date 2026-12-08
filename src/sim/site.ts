@@ -93,7 +93,7 @@ export interface LoadDef {
   start: { x: number; z: number; yaw: number; y: number };
   dest: { x: number; z: number; yaw: number; y: number; label: string };
   note: string;
-  look: 'genset' | 'transformer' | 'chiller' | 'slab' | 'beams' | 'tank' | 'bigtrafo' | 'nacelle' | 'blade' | 'reactor' | 'column';
+  look: 'genset' | 'transformer' | 'chiller' | 'slab' | 'beams' | 'tank' | 'bigtrafo' | 'nacelle' | 'blade' | 'reactor' | 'column' | 'girder';
   only?: ModelId; // a load for one crane only ('sany' = both SANY configurations)
   mount?: boolean; // set on a yaw bearing: any heading, resting on its centre
   bolt?: boolean; // a rotor blade: bolted to the hub in the air, never set down there

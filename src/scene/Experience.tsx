@@ -14,13 +14,16 @@ import { Fx } from './Fx';
 import { CraneLights } from './Lights';
 import { Loads } from './Loads';
 import { Site } from './Site';
+import { City } from './city/City';
+import { CITY } from '../sim/map';
 import { SanyModel } from './Sany';
 import { ZoomlionModel } from './Zoomlion';
 
 const BIG = SPEC.bigView; // the 4 000 t cranes work up to 200 m: wider camera, shadow and fog ranges
 
 /** Camera look offsets, changed by mouse drags, the wheel and the gamepad's D-pad. */
-const look = { yaw: 0.6, pitch: 0.42, dist: BIG ? 75 : 32, cabYaw: 0, cabPitch: -0.05 };
+// in the city the houses stand close to the road: start nearer and higher, behind the crane
+const look = CITY ? { yaw: 0.2, pitch: 0.62, dist: 48, cabYaw: 0, cabPitch: -0.05 } : { yaw: 0.6, pitch: 0.42, dist: BIG ? 75 : 32, cabYaw: 0, cabPitch: -0.05 };
 if (import.meta.env.DEV) (globalThis as unknown as { look: typeof look }).look = look;
 
 function Driver() {
@@ -178,7 +181,9 @@ function CameraRig() {
       const h = Math.cos(look.pitch) * look.dist;
       want = tmp.v.set(focus.x + Math.sin(a) * h, focus.y + Math.sin(look.pitch) * look.dist, focus.z + Math.cos(a) * h);
     }
-    camera.position.lerp(want, cam === 'rigger' ? 1 : 1 - Math.exp(-dt * 4));
+    // far off (the city mission starts 2 km from the origin): jump there instead of flying across
+    if (camera.position.distanceTo(want) > 150) camera.position.copy(want);
+    else camera.position.lerp(want, cam === 'rigger' ? 1 : 1 - Math.exp(-dt * 4));
     if (camera.position.y < 1.2) camera.position.y = 1.2;
     camera.lookAt(focus);
   });
@@ -192,7 +197,7 @@ function CameraRig() {
 export function ZoneContent({ drive = true }: { drive?: boolean }) {
   return (
     <>
-      <Site />
+      {CITY ? <City /> : <Site />}
       <Loads />
       {SPEC.crawler ? <SanyModel /> : BIG ? <ZoomlionModel /> : <CraneModel />}
       <CraneLights />

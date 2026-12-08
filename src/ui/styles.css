@@ -201,6 +201,49 @@ input:focus-visible {
   color: var(--ok);
   text-decoration: line-through;
 }
+.mission.city .mstats .bad {
+  color: var(--bad, #ff5a4a);
+  font-weight: 600;
+}
+.mission .radio {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.mission .radio li {
+  color: var(--text);
+  margin: 0;
+  padding: 6px 8px;
+  border-left: 3px solid #3d7bd9;
+  background: rgba(61, 123, 217, 0.1);
+  border-radius: 0 6px 6px 0;
+  line-height: 1.35;
+}
+.mission .radio li:not(:last-child) {
+  opacity: 0.7;
+}
+.mission .krl {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border-left: 3px solid #ff5a4a;
+  background: rgba(255, 90, 74, 0.12);
+  font-weight: 600;
+}
+.mission .skip {
+  margin-top: 8px;
+  width: 100%;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+.mission .skip:hover {
+  color: var(--text);
+}
 .mstats {
   display: flex;
   flex-wrap: wrap;

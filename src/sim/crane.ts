@@ -18,6 +18,9 @@ import { EMBED } from '../embed';
 import { BLOCKS, FLY, SPEC, maxParts, maxTorque, type BlockId } from './spec';
 
 const G = 9.81;
+
+/** Extra rules a mission adds (the city: counterweight only from the escort trucks, on the outriggers). */
+export const RULES: { counterweight?: (c: Crane, t: number) => string | null } = {};
 export type EngineState = 'off' | 'starting' | 'running' | 'stopping';
 export type SteerMode = 'front' | 'rear' | 'all' | 'crab';
 export type Dir = 'F' | 'N' | 'R';
@@ -130,7 +133,7 @@ export interface Crane {
   tipEdge: number;
   tip: number;
   tipV: number;
-  failed: '' | 'tipped' | 'boom' | 'line' | 'excavation' | 'sling';
+  failed: '' | 'tipped' | 'boom' | 'line' | 'excavation' | 'sling' | 'krl';
   boomBend: number; // collapse animation 0..1
   // record
   maxPct: number;
@@ -409,6 +412,8 @@ export function toggleSwingLock(c: Crane) {
   c.events.push('lock');
 }
 export function setCounterweight(c: Crane, t: number) {
+  const block = RULES.counterweight?.(c, t);
+  if (block) return say(c, block);
   if (c.attached >= 0 && c.loads[c.attached].state === 'air') return say(c, 'Turunkan beban dulu sebelum mengganti counterweight.');
   if (Math.abs(Math.sin(c.slew)) > 0.05 || Math.cos(c.slew) < 0) return say(c, 'Counterweight dipasang/dilepas hidraulik dengan upper menghadap belakang (boom di atas depan): putar upper sampai boom lurus di depan.');
   c.cwTarget = t;
@@ -673,7 +678,7 @@ function craneHits(c: Crane): string | null {
   };
   add(-SPEC.width / 2, -SPEC.carrierLen / 2, SPEC.width / 2, SPEC.carrierLen / 2, 0.3, SPEC.deckY + 1.2, 'c', 'carrier');
   const w = SPEC.cwBox;
-  add(-w.x, SPEC.cwArm - w.z, w.x, SPEC.cwArm + w.z, w.y0, w.y1, 'u', 'counterweight');
+  if (c.cw > 0) add(-w.x, SPEC.cwArm - w.z, w.x, SPEC.cwArm + w.z, w.y0, w.y1, 'u', 'counterweight');
   const solid = EMBED.solids.length ? [...OBSTACLES, ...EMBED.solids] : OBSTACLES;
   for (const b of solid) for (const m of boxes) if (overlaps(m, b)) return nameOf(b.id);
   // the boom: points along it
@@ -687,7 +692,7 @@ function craneHits(c: Crane): string | null {
   return null;
 }
 
-function boomPoints(c: Crane) {
+export function boomPoints(c: Crane) {
   const out: { x: number; y: number; z: number }[] = [];
   const skipFly = c.fly > 0 && c.jibUp < 1; // a wind boom lying on the ground / on its way up is not checked
   const L = c.length + SPEC.headLen;
@@ -712,6 +717,13 @@ function nameOf(id = '') {
   if (id === 'mezzdeck') return 'lantai mezzanine';
   if (id === 'truk') return 'truk Traknus';
   if (id.startsWith('worker')) return 'pekerja';
+  // the city mission's obstacles
+  if (id.includes('#')) return id.split('#')[0];
+  if (id.startsWith('bld')) return 'bangunan';
+  if (id.startsWith('jpo')) return 'JPO (jembatan penyeberangan)';
+  if (id.startsWith('deck')) return 'dek jalan layang';
+  if (id.startsWith('krl')) return 'kabel LAA KRL';
+  if (/^(pier flyover|kepala pier|dek flyover)/.test(id)) return id.replace(/[-\d.]+$/, '');
   return id;
 }
 

@@ -1,0 +1,121 @@
+// The Latumenten convoy mission: city data into the site tables, the escort rules, the lift plan's reach and the KRL.
+import { describe, expect, it } from 'vitest';
+import cityJson from '../../public/city/latumenten.json?raw';
+import { CAP_Y, DECK_YAW, GIRDER, TRACKS, WORK_SPOT, setCityData } from './city';
+import { cv, initConvoy, routeAt, routeLength, stepConvoy } from './convoy';
+import { create, radius, resetHook, setBeams, setCounterweight, startEngine, step, type Crane } from './crane';
+import { plan } from './rigging';
+import { LOADS, OBSTACLES, RIGGING, surfaceAt } from './site';
+import { SPEC, setModel } from './spec';
+
+setModel('zoomlion');
+setCityData(JSON.parse(cityJson));
+
+const run = (c: Crane, s: number) => {
+  for (let t = 0; t < s; t += 0.01) {
+    step(c, 0.01);
+    stepConvoy(c, 0.01);
+    c.msg = '';
+  }
+};
+/** Engine on, outriggers full and the crane up on its jacks, counterweight on (as the player sets it up). */
+function standUp(c: Crane) {
+  startEngine(c);
+  run(c, 3);
+  setBeams(c, 'full');
+  run(c, 40);
+  c.autoLevel = true;
+  c.jackCmd = 1;
+  for (let i = 0; i < 120 && c.onTyres; i++) run(c, 0.5);
+  run(c, 5);
+  c.jackCmd = 0;
+  Object.assign(c, { cw: 360, cwTarget: 360, swingLock: false, swingPark: false });
+}
+function setRadius(c: Crane, r: number) {
+  let lo = SPEC.angleMin;
+  let hi = SPEC.angleMax;
+  for (let i = 0; i < 40; i++) {
+    c.angle = (lo + hi) / 2;
+    if (radius(c) > r) lo = c.angle;
+    else hi = c.angle;
+  }
+}
+
+describe('Konvoi Latumenten', () => {
+  it('puts four PCU girders, the city obstacles and the route in place', () => {
+    expect(LOADS.map((l) => l.look)).toEqual(['girder', 'girder', 'girder', 'girder']);
+    expect(OBSTACLES.some((o) => o.id?.startsWith('bld'))).toBe(true);
+    expect(OBSTACLES.some((o) => o.id?.startsWith('krl'))).toBe(true);
+    const c = create();
+    initConvoy(c);
+    expect(routeLength()).toBeGreaterThan(3000);
+    expect(c.cw).toBe(0); // the counterweight rides on the trucks
+    const end = routeAt(routeLength());
+    expect(Math.hypot(end.x - WORK_SPOT.x, end.z - WORK_SPOT.z)).toBeLessThan(0.5);
+  });
+
+  it('each girder lands level on the bearings of both piers, along the span', () => {
+    for (const d of LOADS) {
+      const [len, , w] = d.size;
+      for (const fx of [-0.45, 0.45])
+        for (const fz of [-0.45, 0.45]) {
+          const x = d.dest.x + Math.cos(DECK_YAW) * fx * len + Math.sin(DECK_YAW) * fz * w;
+          const z = d.dest.z - Math.sin(DECK_YAW) * fx * len + Math.cos(DECK_YAW) * fz * w;
+          expect(surfaceAt(x, z)).toBeCloseTo(CAP_Y, 5);
+        }
+      expect(d.dest.y).toBe(CAP_Y);
+      expect(d.kg).toBe(GIRDER.kg);
+    }
+  });
+
+  it('the girder sling works within its limits', () => {
+    const p = plan(LOADS[0], RIGGING.find((r) => r.id === 'g2-18')!);
+    expect(p.ok).toBe(true);
+    expect(p.legTension).toBeLessThan(p.legWll);
+  });
+
+  it('from the lift-plan spot, boom 57.6 m: every girder within the rating, at pick-up and set-down', () => {
+    const c = create();
+    initConvoy(c);
+    Object.assign(c, { x: WORK_SPOT.x, z: WORK_SPOT.z, heading: WORK_SPOT.heading, park: true });
+    standUp(c);
+    Object.assign(c, { length: 57.6, block: 'b1', parts: 2 });
+    const hookKg = GIRDER.kg + 1900 + 4500; // girder, sling, 250 t block
+    for (const d of LOADS) {
+      for (const [x, z] of [
+        [d.start.x, d.start.z],
+        [d.dest.x, d.dest.z],
+      ]) {
+        setRadius(c, Math.hypot(x - c.x, z - c.z));
+        step(c, 0.01);
+        expect(c.rating.kg).toBeGreaterThan(hookKg);
+      }
+    }
+  });
+
+  it('counterweight only at the site, on the outriggers', () => {
+    const c = create();
+    initConvoy(c);
+    setCounterweight(c, 360);
+    expect(c.cwTarget).toBe(0);
+    expect(c.msg).toContain('truk');
+  });
+
+  it('a train meeting a load hanging low over its track is an accident', () => {
+    const c = create();
+    initConvoy(c);
+    cv.phase = 'angkat';
+    // the crane by the tracks, boom out over track 1 with the hook low there
+    const [ax, az] = TRACKS[0][3];
+    Object.assign(c, { x: ax, z: az - 30, heading: 0, park: true });
+    standUp(c);
+    Object.assign(c, { length: 32.4, slew: 0 });
+    setRadius(c, 30);
+    step(c, 0.01);
+    resetHook(c);
+    c.drum += 60 * c.parts; // hook down near the rails
+    cv.nextTrain = 0;
+    run(c, 90);
+    expect(c.failed).toBe('krl');
+  });
+});

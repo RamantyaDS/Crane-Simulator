@@ -22,6 +22,19 @@ Bagian dari seri simulator Traknus: [forklift](https://ramantyads.github.io/Fork
 ## Beban
 Genset Traknus 2250 kVA 14,8 t (model dari Genset Simulator), trafo 45 t, chiller 9,2 t (atap annex 8 m), pelat precast 12 t (mezzanine), bundel balok WF 7,4 t, tangki 60 t, dan **trafo daya 150/20 kV 80 MVA 100 t**. Trafo ini adalah beban maksimal: dengan hook block 7 sheave dan spreader berat 4 m totalnya ±104 t, atau 97,8% chart di radius 3,5 m, jadi hanya bisa dilakukan dari titik lift plan. Seluruh lokasi berupa tanah keras (stabilisasi/beton), jadi pontoon tidak amblas.
 
+## Misi Konvoi Jakarta · Flyover Latumenten
+Buka dengan `?misi=kota` atau pilih di layar pembuka: https://ramantyads.github.io/Crane-Simulator/?misi=kota
+
+- **Zoomlion ZAT40000H dikawal** Patwal, mobil pilot, mobil belakang, dan dua truk counterweight. Rutenya jalan asli Jakarta Barat dari OpenStreetMap: Jl. Pangeran Tubagus Angke → Jl. Jembatan Dua Timur → Jl. Prof. Dr. Latumeten, ±3,3 km. Pemain menyetir sendiri. Aturannya: maksimal 25 km/jam, jaga jarak dengan mobil pilot, tetap di lajur, jangan masuk busway TransJakarta. Ada radio pengawal di tiap tikungan, kolong tol/flyover, dan JPO.
+- **Kota**: ±19 ribu bangunan dari jejak OSM (tinggi dari `building:levels`, kalau tidak ada diperkirakan dari luas), jalan dengan marka dan kerb, Tol Cawang–Pluit dan flyover di atas pier, JPO, rel KRL Duri–Tangerang dengan tiang LAA dan Stasiun Grogol. Ada juga mobil parkir, angkot, motor, gerobak, lampu jalan, dan pohon di kerb.
+- **Di lokasi**: crane berhenti di kotak lift plan dekat perlintasan, lalu pasang outrigger penuh. Counterweight 360 t hanya bisa dipasang dari truk pengawal.
+- **Girder**: empat girder PCU 30 m dipasang dari trailer di Jl. Dr. Makaliwe I ke bentang di atas rel. KRL lewat bergantian di dua jalur dan palang pintu turun. Beban atau tali yang menggantung di bawah 6,6 m di atas rel saat kereta lewat berarti kecelakaan.
+- **Skor**: dikurangi untuk tabrakan, ngebut, keluar lajur, masuk busway, terlalu dekat dengan pilot, dan lockout RCL. Skor ditampilkan sebagai bintang 1–3.
+- **Catatan realisme**:
+  - Aslinya girder Latumenten dipasang malam hari (22.00–04.00), dan crane 4 000 t tidak akan dipakai untuk girder flyover dalam kota.
+  - Panjang bentang, berat girder (±64 t), dan tinggi pier adalah PERKIRAAN.
+  - Kapasitas memakai chart perkiraan Zoomlion yang sama dengan proyek pabrik.
+
 ## Kontrol
 - **Mode crane**: A/D swing, W/S boom, E/Q telescope, R/F hoist (Shift = cepat), Spasi rem swing, L swing lock, Z/X tag line.
 - **Mode jalan**: W/S gas/rem, A/D setir, Q/E maju/mundur, 1–4 mode setir, H gigi, P rem parkir.
@@ -34,9 +47,13 @@ Genset Traknus 2250 kVA 14,8 t (model dari Genset Simulator), trafo 45 t, chille
 - Ukuran yang tidak tercantum (posisi pin boom, pembagian massa) diperkirakan dan dikalibrasi terhadap chart (lihat `src/sim/crane.test.ts`).
 - Suara: rekaman diesel dan pompa hidrolik dari Wikimedia Commons (lihat panel Tombol), plus sintesis.
 
+- Misi kota: data peta © kontributor OpenStreetMap (ODbL), diambil lewat Overpass API lalu diolah `scripts/prep-city.mjs` menjadi `public/city/`. Proyek Flyover Latumenten dari Berita Jakarta (20 Mei dan 30 Juli 2026): panjang sisi ±420–435 m, lebar 11 m, girder beton pracetak (PCU), pemasangan malam hari, target selesai 15 Desember 2026.
+
 ## Pengembangan
 ```bash
 npm install
 npm run dev
 npm test
+# peta kota (input: ekspor Overpass `out geom tags` area Grogol/Jelambar)
+node scripts/prep-city.mjs osm-latumenten.json
 ```

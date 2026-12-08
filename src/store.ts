@@ -1,10 +1,14 @@
 import { create as createStore } from 'zustand';
 import * as sim from './sim/crane';
 import { create as createCrane, step, type Crane } from './sim/crane';
+import * as convoy from './sim/convoy';
+import { initConvoy, stepConvoy } from './sim/convoy';
+import { CITY } from './sim/map';
 
 // Simulation state, mutated in place every frame; `tick` bumps so React panels refresh at a modest rate.
 export const cr: Crane = createCrane();
-if (import.meta.env.DEV) Object.assign(globalThis, { cr, sim });
+if (CITY) initConvoy(cr);
+if (import.meta.env.DEV) Object.assign(globalThis, { cr, sim, convoy });
 
 export type CamMode = 'orbit' | 'cab' | 'hook' | 'rigger' | 'top';
 export type Mode = 'drive' | 'crane';
@@ -54,7 +58,10 @@ export function advance(dt: number) {
   const total = Math.min(dt, 0.1);
   if (!(total > 0)) return; // a zero frame time would divide by zero in the hook velocities
   const n = Math.max(1, Math.ceil(total / 0.01));
-  for (let i = 0; i < n; i++) step(cr, total / n);
+  for (let i = 0; i < n; i++) {
+    step(cr, total / n);
+    if (CITY) stepConvoy(cr, total / n);
+  }
   if (cr.events.length) for (const e of cr.events.splice(0)) for (const f of listeners) f(e);
   if (cr.msg) {
     toast(cr.msg);
@@ -68,6 +75,8 @@ export function resetAll() {
   const fresh = createCrane();
   fresh.loads.forEach((l, i) => Object.assign(keep[i], l));
   Object.assign(cr, fresh, { loads: keep });
+  if (CITY) initConvoy(cr);
   useUI.getState().set({ mode: 'drive' });
   useUI.getState().bump();
 }
+if (import.meta.env.DEV) Object.assign(globalThis, { advance, useUI });

@@ -1,0 +1,119 @@
+// Panels of the "Konvoi Latumenten" mission: the job's stage and distance, the convoy speed, the KRL countdown, the
+// escort's radio, a skip for the drive, and the score when the span is done.
+import { CITY_DATA } from '../sim/city';
+import { cv, routeLength, score, skipDrive } from '../sim/convoy';
+import { chooseMap } from '../sim/map';
+import { cr, resetAll, useUI } from '../store';
+
+const STAGE: Record<string, string> = {
+  konvoi: '1 · Konvoi ke lokasi',
+  tiba: '2 · Outrigger di titik lift plan',
+  setup: '3 · Pasang counterweight',
+  angkat: '4 · Erection girder bentang rel',
+  selesai: 'Selesai',
+};
+const fmt = (n: number, d = 1) => n.toFixed(d).replace('.', ',');
+
+/** What to do next, by stage (the radio says why). */
+function hint() {
+  if (cr.failed) return 'Kecelakaan. Tekan Mulai ulang.';
+  if (cv.phase === 'konvoi') {
+    if (cr.engine === 'off') return 'Hidupkan mesin (tab Mesin), lepas rem parkir (P), Q untuk maju.';
+    return 'Kamu yang menyetir: W gas, S rem, A/D setir. Di tikungan tekan 3 (setir semua roda) supaya buritan tidak menyapu mobil parkir. Ikuti mobil pilot.';
+  }
+  if (cv.phase === 'tiba') return 'Rem parkir (P), lalu tab Setup: outrigger penuh 16 × 16 m dan jack turun / auto-level.';
+  if (cv.phase === 'setup') return 'Tab Setup: counterweight 360 t, dipasang dari truk pengawal.';
+  if (cv.phase === 'angkat') {
+    const L = cr.loads[cr.target];
+    if (cr.attached < 0) return `Tab Beban: hook block 250 t (2 jalur). Boom ±57,6 m. Hook di atas ${L.def.name}, turunkan, pasang sling girder 18 m.`;
+    if (L.state === 'rest') return 'Hoist naik pelan (R) sampai girder terangkat. Pantau RCL.';
+    return 'Swing ke bentang rel, putar girder sejajar bentang dengan tag line, turunkan pelan ke bantalan pier. Awas jadwal KRL!';
+  }
+  return '';
+}
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+export function CityMission() {
+  useUI((s) => s.tick);
+  const left = Math.max(0, routeLength() - cv.s);
+  const kmh = Math.abs(cr.v) * 3.6;
+  const placed = cr.loads.filter((l) => l.placed).length;
+  const sc = score(cr);
+  return (
+    <section className="mission city">
+      <header>
+        <b>{STAGE[cv.phase]}</b>
+        <span>{clock(cr.time - cv.start)}</span>
+      </header>
+      {cv.phase === 'konvoi' ? (
+        <div className="mstats">
+          <span>Sisa {left > 1000 ? `${fmt(left / 1000)} km` : `${Math.round(left)} m`}</span>
+          <span className={kmh > 26 ? 'bad' : ''}>{Math.round(kmh)} / 25 km/jam</span>
+          <span>Poin {sc.pts}</span>
+        </div>
+      ) : (
+        <div className="mstats">
+          <span>Girder {placed}/4</span>
+          <span>CW {Math.round(cr.cw)} t</span>
+          <span>Poin {sc.pts}</span>
+        </div>
+      )}
+      <p className="hint">{hint()}</p>
+      {cv.warnAt >= 0 && (
+        <p className="krl">
+          🚆 KRL lewat {cv.warnAt > 0.5 ? `±${Math.round(cv.warnAt)} detik lagi` : 'SEKARANG'}. Bebaskan ruang di atas rel!
+        </p>
+      )}
+      <ul className="radio" aria-live="polite">
+        {cv.radio.slice(-2).map((r, i) => (
+          <li key={i}>
+            <b>{r.from}:</b> {r.text}
+          </li>
+        ))}
+      </ul>
+      {cv.phase === 'konvoi' && (
+        <button className="skip" onClick={() => skipDrive(cr)}>
+          Lewati konvoi
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function CityResult() {
+  useUI((s) => s.tick);
+  if (cv.phase !== 'selesai' || cr.failed) return null;
+  const sc = score(cr);
+  return (
+    <div className="result" role="alertdialog">
+      <h2>
+        {'★'.repeat(sc.stars)}
+        {'☆'.repeat(3 - sc.stars)} Bentang rel terpasang
+      </h2>
+      <p>
+        Poin {sc.pts} · waktu {clock(cv.end - cv.start)} · tabrakan {sc.coll} · ngebut {cv.speeding} · keluar lajur {cv.offRoute} · busway {cv.busway} · lockout {cr.lockouts - cv.lock0}
+      </p>
+      <button className="big ok" onClick={resetAll}>
+        Main lagi
+      </button>
+    </div>
+  );
+}
+
+/** Job picker for the intro. */
+export function MapPicker({ city }: { city: boolean }) {
+  return (
+    <div className="models">
+      <button className={!city ? 'on' : ''} onClick={() => city && chooseMap(false)}>
+        <b>Proyek pabrik</b>
+        <span>Semua crane · area proyek bebas</span>
+      </button>
+      <button className={city ? 'on' : ''} onClick={() => !city && chooseMap(true)}>
+        <b>Konvoi Jakarta · Flyover Latumenten</b>
+        <span>Zoomlion 4 000 t · jalan asli OSM · dikawal · girder di atas rel KRL</span>
+      </button>
+    </div>
+  );
+}
+
+export const cityRouteText = () => (CITY_DATA ? CITY_DATA.routeNames.map((n) => n.replace('Jalan ', 'Jl. ')).join(' → ') : '');
