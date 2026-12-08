@@ -718,7 +718,7 @@ function Rope({ get }: { get: (a: THREE.Vector3, b: THREE.Vector3) => boolean })
   });
   return (
     <mesh ref={ref} material={M.rope}>
-      <cylinderGeometry args={SPEC.model === 'zoomlion' ? [0.02, 0.02, 1, 6] : [0.013, 0.013, 1, 5]} />
+      <cylinderGeometry args={SPEC.model === 'zoomlion' ? [0.034, 0.034, 1, 8] : [0.016, 0.016, 1, 6]} />
     </mesh>
   );
 }

@@ -37,7 +37,7 @@ export const KEYS_COMMON: [string, string][] = [
   ['Tab', 'Ganti mode: jalan ↔ crane'],
   ['I', 'Kunci kontak: hidup / mati mesin'],
   ['B', 'Klakson'],
-  ['G', 'Kunci / lepas hook di bumper depan (supaya tidak berayun saat jalan)'],
+  ['G', 'Kunci / lepas hook: dilashing rapat di kepala boom (tidak berayun saat jalan)'],
   ['V', 'Ganti kamera'],
   ['Mouse', 'Seret untuk memutar kamera, roda mouse untuk zoom'],
 ];

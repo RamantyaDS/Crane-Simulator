@@ -23,7 +23,7 @@ function hint() {
   }
   if (cv.phase === 'tiba') return 'Rem parkir (P), lalu tab Setup: outrigger penuh 16 × 16 m dan jack turun / auto-level.';
   if (cv.phase === 'setup') return 'Tab Setup: counterweight 360 t, dipasang dari truk pengawal.';
-  if (cr.hookStowed && cv.phase === 'angkat') return 'Hook masih terkunci di bumper: lepas dulu (G, atau tab Setup → Kunci hook).';
+  if (cr.hookStowed && cv.phase === 'angkat') return 'Hook masih dilashing di kepala boom: lepas dulu (G, atau tab Setup → Kunci hook).';
   if (cv.phase === 'angkat') {
     const L = cr.loads[cr.target];
     if (cr.attached < 0) return `Tab Beban: hook block 250 t (2 jalur). Boom ±57,6 m. Hook di atas ${L.def.name}, turunkan, pasang sling girder 18 m.`;

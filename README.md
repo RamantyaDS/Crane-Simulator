@@ -27,7 +27,7 @@ Buka dengan `?misi=kota` atau pilih di layar pembuka: https://ramantyads.github.
 
 - **Zoomlion ZAT40000H dikawal** Patwal, mobil pilot, mobil belakang, dan dua truk counterweight. Rutenya jalan asli Jakarta Barat dari OpenStreetMap: Jl. Pangeran Tubagus Angke → Jl. Jembatan Dua Timur → Jl. Prof. Dr. Latumeten, ±3,3 km. Pemain menyetir sendiri. Aturannya: maksimal 25 km/jam, jaga jarak dengan mobil pilot, tetap di lajur, jangan masuk busway TransJakarta. Ada radio pengawal di tiap tikungan, kolong tol/flyover, dan JPO.
 - **Kota**: ±19 ribu bangunan dari jejak OSM (tinggi dari `building:levels`, kalau tidak ada diperkirakan dari luas), jalan dengan marka dan kerb, Tol Cawang–Pluit dan flyover di atas pier, JPO, rel KRL Duri–Tangerang dengan tiang LAA dan Stasiun Grogol. Ada juga mobil parkir, angkot, motor, gerobak, lampu jalan, dan pohon di kerb.
-- **Hook dikunci** di tambatan bumper depan selama perjalanan supaya tidak berayun (tombol G, atau tab Setup). Hook harus dilepas dulu sebelum bekerja.
+- **Hook dikunci** (ditarik rapat ke kepala boom dan dilashing) selama perjalanan supaya tidak berayun (tombol G, atau tab Setup). Hook harus dilepas dulu sebelum bekerja.
 - **Di lokasi**: crane berhenti di kotak lift plan dekat perlintasan, lalu pasang outrigger penuh. Counterweight 360 t hanya bisa dipasang dari truk pengawal.
 - **Girder**: empat girder PCU 30 m dipasang dari trailer di Jl. Dr. Makaliwe I ke bentang di atas rel. KRL lewat bergantian di dua jalur dan palang pintu turun. Beban atau tali yang menggantung di bawah 6,6 m di atas rel saat kereta lewat berarti kecelakaan.
 - **Skor**: dikurangi untuk tabrakan, ngebut, keluar lajur, masuk busway, terlalu dekat dengan pilot, dan lockout RCL. Skor ditampilkan sebagai bintang 1–3.
@@ -41,7 +41,7 @@ Buka dengan `?misi=kota` atau pilih di layar pembuka: https://ramantyads.github.
 - **Mode jalan**: W/S gas/rem, A/D setir, Q/E maju/mundur, 1–4 mode setir, H gigi, P rem parkir.
 - **Umum**: Tab ganti mode, I mesin, V kamera, mouse untuk memutar dan zoom kamera.
 - **Gamepad**: dua stik seperti kabin crane. **HP**: dua joystick virtual.
-- **Umum (lanjutan)**: G kunci / lepas hook di bumper depan.
+- **Umum (lanjutan)**: G kunci / lepas hook (lashing di kepala boom).
 - **Grafis**: mode ringan secara default (resolusi 1×, tanpa ambient occlusion, model tetap detail). Mode penuh ada di tab Tampilan.
 
 ## Sumber

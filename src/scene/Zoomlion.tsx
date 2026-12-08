@@ -98,7 +98,7 @@ function Stack({ r, h, ...p }: { r: number; h: number } & JSX.IntrinsicElements[
 }
 
 /** Carrier and upper exhaust outlets (carrier frame / upper frame), for the smoke in Fx. */
-export const ZL_EXHAUST = { carrier: [-1.36, SPEC.deckY + 2.55, SPEC.carrierLen / 2 - 5.2] as const, upper: [[-2.65, SPEC.deckY + 3.3, -5.6] as const, [-2.0, SPEC.deckY + 3.3, -5.6] as const] };
+export const ZL_EXHAUST = { carrier: [-1.3, 3.45, SPEC.carrierLen / 2 - 1.3 - 1.42] as const, upper: [-2.3, SPEC.deckY + 3.4, -5.6] as const };
 
 /** Handrail along z: posts and two rails. */
 function Rail({ z0, z1, h = 1.0, ...p }: { z0: number; z1: number; h?: number } & JSX.IntrinsicElements['group']) {
@@ -146,9 +146,11 @@ function Carrier() {
           </group>
         )),
       )}
-      {/* full-width driver's cab, lofted to the photos' shape */}
+      {/* full-width driver's cab, lofted to the photos' shape; the exhaust stack rises behind its right rear corner */}
       <group position={[0, 0, CAB_Z]}>
         <CarrierCab />
+        <Stack r={0.12} h={2.15} position={[-1.3, 1.25, -1.42]} />
+        <RB s={[0.12, 0.5, 0.12]} r={0.02} m={M.black} position={[-1.3, 2.2, -1.32]} />
       </group>
       {/* bumper with the warning plate and tow eyes */}
       <Box s={[2.98, 0.45, 0.35]} m={M.zlGunDark} position={[0, 0.95, F - 0.05]} />
@@ -159,7 +161,6 @@ function Carrier() {
         {[1, -1].map((s) =>
           Array.from({ length: 4 }, (_, i) => <Box key={`${s}${i}`} s={[0.03, 0.05, 1.6]} m={M.black} position={[s * 1.46, 0.25 + i * 0.15, 0]} />),
         )}
-        <Stack r={0.11} h={1.65} position={[-1.36, 0.9, -1.3]} />
       </group>
       {/* deck plating and air tanks between the upper and the engine module, boom rest */}
       <Box s={[2.9, 0.04, 3.4]} m={M.checker} position={[0, DECK + 0.02, 4.4]} />
@@ -194,6 +195,69 @@ function Carrier() {
       {Array.from({ length: 5 }, (_, i) => (
         <Box key={i} s={[2.2, 0.05, 0.04]} m={M.black} position={[0, DECK + 0.2 + i * 0.15, -F + 0.18]} />
       ))}
+      <RearDetail />
+    </group>
+  );
+}
+
+const REFLECT_RED = new THREE.MeshStandardMaterial({ color: '#c41a12', emissive: '#5a0000', emissiveIntensity: 0.25, roughness: 0.3 });
+const REFLECT_WHITE = new THREE.MeshStandardMaterial({ color: '#f2f2ee', roughness: 0.3 });
+
+/** Rear of the carrier: stacked lamp clusters, red/white marking plates, number plate, mud flaps behind the last axle,
+ *  name on the power pack, its side louvres, reversing camera and work lamps, the under-run bar, tow pin. */
+function RearDetail() {
+  const F = SPEC.carrierLen / 2;
+  const back = -F - 0.16;
+  const last = SPEC.axles[SPEC.axles.length - 1];
+  return (
+    <group>
+      {[1, -1].map((s) => (
+        <group key={s} position={[s * 1.28, 0, back]}>
+          {/* lamp cluster: indicator, tail/brake, reversing, fog, side reflector */}
+          <Box s={[0.36, 0.62, 0.06]} m={M.black} position={[0, 1.42, 0]} />
+          <Box s={[0.28, 0.12, 0.03]} m={M.amberLight} position={[0, 1.65, -0.035]} />
+          <Box s={[0.28, 0.16, 0.03]} m={M.redLamp} position={[0, 1.48, -0.035]} />
+          <Box s={[0.28, 0.1, 0.03]} m={M.lens} position={[0, 1.33, -0.035]} />
+          <Box s={[0.28, 0.1, 0.03]} m={M.redLamp} position={[0, 1.2, -0.035]} />
+          {/* red/white marking plate below */}
+          {Array.from({ length: 4 }, (_, k) => (
+            <Box key={k} s={[0.11, 0.3, 0.02]} m={k % 2 ? REFLECT_WHITE : REFLECT_RED} position={[-0.17 + k * 0.115, 0.6, 0.0]} rotation={[0, 0, s * 0.6]} />
+          ))}
+          {/* mud flap behind the last axle */}
+          <group position={[-s * 0.05, 0, F + last - SPEC.tyreR - 0.25 + 0.16]}>
+            <Box s={[0.6, 0.8, 0.03]} m={M.rubber} position={[0, 0.65, 0]} />
+            <Box s={[0.5, 0.08, 0.035]} m={REFLECT_WHITE} position={[0, 0.85, 0]} />
+          </group>
+        </group>
+      ))}
+      {/* number plate with its lamp, rear reflector strip */}
+      <Box s={[0.62, 0.22, 0.02]} m={REFLECT_WHITE} position={[0.0, 0.62, back - 0.02]} />
+      <Text position={[0, 0.62, back - 0.04]} rotation={[0, Math.PI, 0]} fontSize={0.11} color="#111" fontWeight={700}>
+        B 4000 ZL
+      </Text>
+      <Box s={[0.18, 0.05, 0.06]} m={M.lens} position={[0, 0.77, back - 0.02]} />
+      <Box s={[2.6, 0.05, 0.02]} m={REFLECT_RED} position={[0, 1.08, back - 0.02]} />
+      {/* under-run protection bar and tow pin */}
+      <Box s={[2.5, 0.12, 0.12]} m={M.zlGunDark} position={[0, 0.45, back - 0.12]} />
+      {[-0.9, 0.9].map((x) => (
+        <Box key={x} s={[0.1, 0.45, 0.1]} m={M.zlGunDark} position={[x, 0.62, back - 0.06]} />
+      ))}
+      <Cyl r={0.07} l={0.3} m={M.steel} position={[0, 0.82, back - 0.1]} seg={10} />
+      {/* power pack: name across the back, side louvres, reversing camera, work lamps, beacon */}
+      <Text position={[0, SPEC.deckY + 0.78, -F + 0.18 - 0.02]} rotation={[0, Math.PI, 0]} fontSize={0.2} color="#e8eaec" fontWeight={700}>
+        ZOOMLION
+      </Text>
+      {[1, -1].map((s) =>
+        Array.from({ length: 5 }, (_, i) => <Box key={`${s}${i}`} s={[0.03, 0.05, 1.5]} m={M.black} position={[s * 1.415, SPEC.deckY + 0.15 + i * 0.15, -F + 1.3]} />),
+      )}
+      <Box s={[0.14, 0.1, 0.12]} m={M.black} position={[0, SPEC.deckY + 1.06, -F + 0.25]} />
+      <Cyl r={0.035} l={0.02} axis="z" m={M.glassDark} position={[0, SPEC.deckY + 1.06, -F + 0.185]} seg={10} />
+      {[-1.1, 1.1].map((x) => (
+        <Box key={x} s={[0.22, 0.12, 0.08]} m={M.lens} position={[x, SPEC.deckY + 1.05, -F + 0.22]} />
+      ))}
+      <Cyl r={0.08} l={0.14} m={M.amberLight} position={[0.7, SPEC.deckY + 1.08, -F + 0.6]} />
+      {/* side marker lamps along the carrier */}
+      {[1, -1].map((s) => SPEC.axles.filter((_, i) => i % 2 === 1).map((z) => <Box key={`${s}${z}`} s={[0.03, 0.06, 0.12]} m={M.amberLight} position={[s * 1.5, SPEC.deckY - 0.45, z]} />))}
     </group>
   );
 }
@@ -398,9 +462,7 @@ function UpperDetail() {
       {[-2.4, -4.2, -6.0].map((z) => (
         <Box key={z} s={[0.01, 1.5, 0.03]} m={M.black} position={[-3.055, DECK + 1.5, z]} />
       ))}
-      {[-2.65, -2.0].map((x) => (
-        <Stack key={x} r={0.1} h={1.0} position={[x, DECK + 2.3, -5.6]} />
-      ))}
+      <Stack r={0.13} h={1.1} position={[-2.3, DECK + 2.3, -5.6]} />
       <Text position={[-3.07, DECK + 2.05, -4.2]} rotation={[0, -Math.PI / 2, 0]} fontSize={0.34} color="#1d6fb8" fontWeight={700}>
         ZOOMLION
       </Text>
@@ -428,6 +490,26 @@ function Counterweight() {
   return (
     <group position={[0, DECK + 1.6, SPEC.cwArm]}>
       <RB s={[6.4, 0.5, 4.4]} r={0.06} m={M.zlGunDark} position={[0, 0, 0]} />
+      {/* tray detail: stacking pins, lifting eyes, hazard edges, the name on the back */}
+      <Bake>
+        {[-2.9, 2.9].map((x) =>
+          [-1.7, 1.7].map((z) => (
+            <group key={`${x}${z}`}>
+              <Cyl r={0.12} l={0.3} m={M.steel} position={[x * 0.55, 0.4, z]} seg={12} />
+              <mesh position={[x, 0.3, z]} rotation={[Math.PI / 2, 0, 0]} material={M.steel}>
+                <torusGeometry args={[0.14, 0.04, 8, 16]} />
+              </mesh>
+            </group>
+          )),
+        )}
+        <Plate w={6.2} h={0.3} m={stripes} position={[0, 0, -2.205]} rotation={[0, Math.PI, 0]} />
+        {[-1, 1].map((k) => (
+          <Plate key={k} w={4.2} h={0.3} m={stripes} position={[k * 3.205, 0, 0]} rotation={[0, (k * Math.PI) / 2, 0]} />
+        ))}
+        {[-1.6, 1.6].map((x) => (
+          <Box key={x} s={[0.08, 0.06, 4.2]} m={M.black} position={[x, 0.27, 0]} />
+        ))}
+      </Bake>
       {Array.from({ length: n }, (_, i) => (
         <group key={i} ref={(el) => el && (slabs.current[i] = el)} position={[0, 0.65 + i * 0.78, 0]}>
           <Bake>

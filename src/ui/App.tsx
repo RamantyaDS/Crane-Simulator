@@ -208,7 +208,7 @@ function SetupPanel() {
       <h3>Hook</h3>
       <div className="row">
         <button className={cr.hookStowed ? 'on' : ''} onClick={() => toggleHookStow(cr)}>
-          Kunci hook di bumper {cr.hookStowed ? 'ON' : 'off'} (G)
+          Kunci hook (lashing di kepala boom) {cr.hookStowed ? 'ON' : 'off'} (G)
         </button>
       </div>
       <h3>Swing</h3>

@@ -198,6 +198,7 @@ export function initConvoy(c: Crane) {
   // the counterweight travels on the trucks
   // the counterweight travels on the trucks; a light block for 64 t girders
   Object.assign(c, { cw: 0, cwTarget: 0, block: 'b1', parts: 2, hookStowed: true });
+  c.drum = SPEC.boomMin + SPEC.headLen + 2 + 2.4 * c.parts; // the lashed block sits just under the head sheaves
   const s0 = 110; // room behind for the rear car and the counterweight trucks
   const p = routeAt(s0);
   Object.assign(c, { x: p.x, z: p.z, heading: p.heading });

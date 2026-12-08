@@ -118,7 +118,7 @@ export function Fx() {
         // the Zoomlion: the carrier stack while driving, the upper's two stacks while craning
         if (SPEC.model === 'zoomlion') {
           const craning = useUI.getState().mode === 'crane' && craneObj.upper;
-          const u = ZL_EXHAUST.upper[Math.random() < 0.5 ? 0 : 1];
+          const u = ZL_EXHAUST.upper;
           if (craning) craneObj.upper!.localToWorld(a.set(u[0], u[1], u[2]));
           else craneObj.carrier.localToWorld(a.set(...ZL_EXHAUST.carrier));
         } else {

@@ -422,17 +422,15 @@ export function setCounterweight(c: Crane, t: number) {
   c.cwT = 0;
   c.events.push('cw');
 }
-/** Where the hook block is tied down for travel: the tie-down on the front bumper (carrier frame). */
-const STOW = () => ({ x: 0, y: 1.55, z: SPEC.carrierLen / 2 + 0.3 });
 
-/** Tie the hook block down to the front bumper for travel, or free it. Only with the boom down, short, over the front
+/** Lash the hook block snug under the boom head for travel (pulled up, tied to the head), or free it. Only with the boom down, short, over the front
  *  and nothing on the hook; while tied down the boom, telescope, swing and hoist stay still. */
 export function toggleHookStow(c: Crane) {
   if (c.hookStowed) {
     c.hookStowed = false;
     resetHook(c);
     c.events.push('unrig');
-    return say(c, 'Hook dilepas dari tambatan bumper.');
+    return say(c, 'Lashing hook dilepas: hook bebas lagi.');
   }
   if (c.attached >= 0) return say(c, 'Lepas rigging dan beban dulu sebelum mengunci hook.');
   if (c.fly > 0 || c.flyTarget > 0) return say(c, `Lepas ${FLY.label.toLowerCase()} dulu: hook dikunci dengan boom utama saja.`);
@@ -441,7 +439,8 @@ export function toggleHookStow(c: Crane) {
   c.hookStowed = true;
   c.hoistLever = 0;
   c.events.push('rig');
-  say(c, 'Hook terkunci di tambatan bumper depan: tidak berayun saat jalan. Lepas lagi (G) sebelum bekerja.');
+  c.drum = ropeAlong(c) + 2.4 * c.parts; // hoisted up under the head sheaves (not into them)
+  say(c, 'Hook ditarik rapat ke kepala boom dan dilashing: tidak berayun saat jalan. Lepas lagi (G) sebelum bekerja.');
 }
 
 /** Lock the boom on the nearest pin position (or the next one out / in with dir ±1). */
@@ -765,7 +764,7 @@ function upper(c: Crane, dt: number) {
   if (c.hookStowed && (c.luffLever || c.teleLever || c.swingLever || c.pinTarget)) {
     c.luffLever = c.teleLever = c.swingLever = 0;
     c.pinTarget = 0;
-    if (!c.msg) say(c, 'Hook masih terkunci di bumper: lepas dulu (G / tombol Kunci hook).');
+    if (!c.msg) say(c, 'Hook masih dilashing di kepala boom: lepas dulu (G / tombol Kunci hook).');
   }
   const f = flow(c);
   const on = c.engine === 'running' && !c.failed;
@@ -871,15 +870,14 @@ function hookAndLoad(c: Crane, dt: number) {
   const rigKg = c.rigPlan?.massKg ?? 0;
   const massKg = blk.mass + rigKg + (air ? L!.def.kg : 0);
 
-  // tied down: the block sits on the bumper tie-down, the rope runs taut from the head to it
+  // lashed: the block hangs still, right under the head
   if (c.hookStowed) {
-    const s = STOW();
-    const p = carrierToWorld(c, s.x, s.y, s.z);
-    Object.assign(c.hook, { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0 });
-    c.ropeLen = Math.hypot(tip.x - p.x, tip.y - p.y, tip.z - p.z);
+    const down = hangLen(c) + 0.6;
+    Object.assign(c.hook, { x: tip.x, y: tip.y - down, z: tip.z, vx: 0, vy: 0, vz: 0 });
+    c.ropeLen = down;
     c.ropeRate = 0;
     c.tension = blk.mass * G;
-    if (c.hoistLever && !c.msg) say(c, 'Hook masih terkunci di bumper: lepas dulu (G / tombol Kunci hook).');
+    if (c.hoistLever && !c.msg) say(c, 'Hook masih dilashing di kepala boom: lepas dulu (G / tombol Kunci hook).');
     return;
   }
 
