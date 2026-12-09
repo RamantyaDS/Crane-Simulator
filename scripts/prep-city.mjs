@@ -39,7 +39,7 @@ const ground = new Set();
 const deckH = new Map();
 // deck heights: the toll viaduct and the flyovers stand high; a short bridge that is not a flyover crosses a canal low
 const LAYER_H = (t, len) =>
-  t.highway?.startsWith('motorway') || /flyover/i.test(t.name ?? '') || len > 250 || t.highway === 'construction' ? (t.highway?.startsWith('motorway') ? 11 : 10.5) + 5 * Math.max(0, (Number(t.layer) || 1) - 1) : 0.9;
+  t.highway?.startsWith('motorway') || /flyover/i.test(t.name ?? '') || len > 250 || t.highway === 'construction' ? (t.highway?.startsWith("motorway") ? 11 : 11.5) + 5 * Math.max(0, (Number(t.layer) || 1) - 1) : 0.9;
 const wayLen = (e) => e.geometry.reduce((a, p, i) => (i ? a + Math.hypot(...P(p).map((v, j) => v - P(e.geometry[i - 1])[j])) : 0), 0);
 for (const e of [...roads, ...ways.filter((w) => w.tags?.railway)]) {
   const br = e.tags.bridge && e.tags.bridge !== 'no';
@@ -72,7 +72,7 @@ while (q.length) {
     if (nd < (gd.get(v) ?? Infinity)) (gd.set(v, nd), q.push(v));
   }
 }
-const RAMP = 0.07; // ramp grade (urban flyover ramps run 5–7 %)
+const RAMP = 0.085; // ramp grade (steep for a flyover, so the crane clears the decks near the junctions)
 function heightOf(p) {
   const k = key(p);
   if (ground.has(k)) return 0;
@@ -340,7 +340,8 @@ for (const b of blds) {
   }
 }
 // solid boxes for the crane: buildings close to the route (it cannot reach the others)
-const solids = blds.filter((b) => b.dr < 45).map((b) => [...obb(b.pts).map(r1), r1(b.h)]);
+// near the route, and everything round the work site by the rails (the last stretch to the lift spot is added at runtime)
+const solids = blds.filter((b) => b.dr < 45 || Math.hypot(b.cx - 60, b.cz) < 160).map((b) => [...obb(b.pts).map(r1), r1(b.h)]);
 
 const out = path.resolve('public/city');
 fs.mkdirSync(out, { recursive: true });

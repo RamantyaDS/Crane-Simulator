@@ -2,8 +2,8 @@
 // radio, the convoy rules (speed, gap, lane, busway), the counterweight trucks, the KRL trains on the two tracks and the
 // score. Pure logic, stepped with the crane; the scene draws the vehicles from `cv`.
 import { EMBED, type Solid } from '../embed';
-import { CITY_DATA, KRL_CLEAR, TRACKS, WORK_SPOT, routeLengths } from './city';
-import { RULES, boomPoints, tipWorld, type Crane } from './crane';
+import { CITY_DATA, KRL_CLEAR, SWING_ANGLE, TRACKS, WORK_SPOT, routeLengths } from './city';
+import { RULES, boomPoints, craneHits, tipWorld, type Crane } from './crane';
 import { SPEC } from './spec';
 
 export type Phase = 'konvoi' | 'tiba' | 'setup' | 'angkat' | 'selesai';
@@ -57,6 +57,7 @@ export interface Convoy {
   busway: number;
   krl: number;
   trailersIn: boolean; // the girder trailers have driven in behind the crane
+  swingDir: number; // the lift plan's swing sector from the trailers to the span: +1 left, −1 right (0 unknown)
   coll0: number;
   lock0: number; // lockouts before the lifts (the RCL locks out on tyres while driving: not a fault)
   start: number;
@@ -87,6 +88,7 @@ export const cv: Convoy = {
   busway: 0,
   krl: 0,
   trailersIn: false,
+  swingDir: 0,
   coll0: 0,
   lock0: 0,
   start: 0,
@@ -175,9 +177,6 @@ function warn(key: string, c: Crane, from: string, text: string, every = 6) {
 export function initConvoy(c: Crane) {
   route = CITY_DATA.route.slice();
   widths = CITY_DATA.routeW.slice();
-  // the last stretch: on into the closed lane to the lift-plan spot
-  route.push([97, -62], [93.5, -48], [91.0, -31.9], [WORK_SPOT.x, WORK_SPOT.z]);
-  widths.push(14.2, 14.2, 14.2, 14.2);
   S = routeLengths(route);
   busways = CITY_DATA.roads.filter((r) => r.k === 'busway' && !r.b).map((r) => r.p.map(([x, z]) => [x, z] as [number, number]));
   trackLen = TRACKS.map(routeLengths);
@@ -212,6 +211,27 @@ export function initConvoy(c: Crane) {
     place(car);
   }
   say('Patwal', 'Konvoi siap di Jl. Pangeran Tubagus Angke. Ikuti mobil pilot, maksimal 25 km/jam, jangan masuk jalur busway. Tujuan: flyover Latumenten, perlintasan rel Grogol.');
+}
+
+/** Which way to swing from over the trailers to over the span without the boom or the counterweight touching a house
+ *  or a pier (checked with the 57.6 m boom at 45°): +1 left, −1 right. */
+function sector(c: Crane) {
+  const norm = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
+  const t = c.loads[0].def.start;
+  const d = c.loads[1].def.dest;
+  const sT = norm(Math.atan2(t.x - c.x, t.z - c.z) - c.heading);
+  const sD = norm(Math.atan2(d.x - c.x, d.z - c.z) - c.heading);
+  const probe = { ...c, length: 57.6, angle: SWING_ANGLE } as Crane;
+  for (const dir of [1, -1]) {
+    const span = dir > 0 ? (((sD - sT) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) : -((((sT - sD) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
+    let ok = true;
+    for (let k = 0; k <= 1 && ok; k += 0.02) {
+      probe.slew = sT + span * k;
+      if (craneHits(probe)) ok = false;
+    }
+    if (ok) return dir;
+  }
+  return 0;
 }
 
 /** A pose on the route this far back from its end (escort parking behind the work zone). */
@@ -338,7 +358,8 @@ export function stepConvoy(c: Crane, dt: number) {
   if (cv.phase === 'angkat' && !cv.trailersIn && cv.cars.filter((k) => k.kind === 'cw').every((k) => Math.hypot(k.x - WORK_SPOT.x, k.z - WORK_SPOT.z) > 75)) {
     cv.trailersIn = true;
     RULES.assist = true;
-    say('Pengawas', 'Trailer girder sudah masuk di belakang crane. Ikuti panah kuning ke girder pertama.');
+    cv.swingDir = sector(c);
+    say('Pengawas', `Trailer girder sudah masuk di belakang crane. Lift plan: boom 57,6 m; swing dengan boom tegak ±57°, ke ${cv.swingDir < 0 ? 'KANAN (D)' : 'KIRI (A)'} dari trailer ke bentang rel (arah sebaliknya menyapu rumah), baru turunkan boom ke ±40° di atas bentang.`);
   }
   if (cv.phase === 'angkat' && c.loads.every((l) => l.placed)) {
     cv.phase = 'selesai';

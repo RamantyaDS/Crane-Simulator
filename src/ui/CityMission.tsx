@@ -33,7 +33,10 @@ function hint() {
     }
     if (L.state === 'rest') return 'Hoist naik pelan (R) sampai girder terangkat. Pantau RCL.';
     const d = far(L.def.dest.x, L.def.dest.z);
-    return d > 2.5 ? `Swing ke panah kuning di bentang rel (masih ${Math.round(d)} m). Awas jadwal KRL!` : 'Di atas posisinya: turunkan pelan (F), rigger menuntun girder dengan tag line.';
+    const deg = Math.round((cr.angle * 180) / Math.PI);
+    if (d > 4 && L.y < 13) return `Angkat girder lebih tinggi (R) sampai ±20 m (sekarang ${Math.round(L.y)} m) supaya lewat di atas kepala pier (10 m) saat swing dan saat boom diturunkan.`;
+    if (d > 12 && deg < 52) return `Naikkan boom dulu (W) sampai ±57° (sekarang ${deg}°) supaya aman saat swing melewati pier.`;
+    return d > 12 ? `Swing ke ${cv.swingDir < 0 ? 'KANAN (D)' : 'KIRI (A)'} menuju panah kuning di bentang rel (masih ${Math.round(d)} m), arah sebaliknya menabrak rumah. Awas jadwal KRL!` : d > 2.5 ? `Di atas bentang: turunkan boom pelan (S) ke ±40° sampai girder di atas panah (masih ${Math.round(d)} m).` : 'Di atas posisinya: turunkan pelan (F), rigger menuntun girder dengan tag line.';
   }
   return '';
 }

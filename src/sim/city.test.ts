@@ -1,10 +1,10 @@
 // The Latumenten convoy mission: city data into the site tables, the escort rules, the lift plan's reach and the KRL.
 import { describe, expect, it } from 'vitest';
 import cityJson from '../../public/city/latumenten.json?raw';
-import { CAP_Y, DECK_YAW, GIRDER, TRACKS, TRAILERS, TRAILER_LEN, WORK_SPOT, setCityData } from './city';
+import { CAP_Y, DECK_YAW, GIRDER, SWING_ANGLE, TRACKS, TRAILERS, TRAILER_LEN, WORK_SPOT, setCityData } from './city';
 import { overlaps } from './geom';
 import { cv, initConvoy, routeAt, routeLength, stepConvoy } from './convoy';
-import { create, radius, resetHook, setBeams, setCounterweight, setDir, startEngine, step, tipWorld, toggleHookStow, type Crane } from './crane';
+import { craneHits, create, radius, resetHook, setBeams, setCounterweight, setDir, startEngine, step, tipWorld, toggleHookStow, type Crane } from './crane';
 import { plan } from './rigging';
 import { LOADS, OBSTACLES, RIGGING, surfaceAt } from './site';
 import { SPEC, setModel } from './spec';
@@ -154,7 +154,7 @@ describe('Konvoi Latumenten', () => {
     expect(c.hookStowed).toBe(false);
   });
 
-  it('at the lift-plan spot the boom goes up and swings round without running into the piers', () => {
+  it('at the lift-plan spot the boom goes up and swings from the trailers to the span without touching anything', () => {
     const c = create();
     initConvoy(c);
     Object.assign(c, { x: WORK_SPOT.x, z: WORK_SPOT.z, heading: WORK_SPOT.heading, park: true });
@@ -163,18 +163,28 @@ describe('Konvoi Latumenten', () => {
     c.events.length = 0;
     // raise the short boom (it reaches over the rails: telescoping it out low would touch the catenary), then extend it
     c.luffLever = 1;
-    for (let i = 0; i < 400 && c.angle < 0.8; i++) run(c, 0.5);
+    for (let i = 0; i < 400 && c.angle < SWING_ANGLE; i++) run(c, 0.5);
     c.luffLever = 0;
-    expect(c.angle).toBeGreaterThan(0.75);
+    expect(c.angle).toBeGreaterThan(SWING_ANGLE - 0.05);
     expect(c.events).not.toContain('boomHit');
     c.length = 57.6;
+    c.angle = SWING_ANGLE;
     run(c, 0.5);
     expect(c.events).not.toContain('boomHit');
-    c.swingLever = 1;
-    const s0 = c.slew;
-    for (let i = 0; i < 600 && c.slew - s0 < Math.PI * 2; i++) run(c, 0.5);
-    expect(c.slew - s0).toBeGreaterThan(Math.PI * 2 - 0.1);
-    expect(c.events).not.toContain('boomHit');
+    // swing from over the trailers round to over the span, one way or the other (the lift plan's sector)
+    const norm = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
+    const sT = norm(Math.atan2(TRAILERS[0].x - c.x, TRAILERS[0].z - c.z) - c.heading);
+    const d = LOADS[1].dest;
+    const sD = norm(Math.atan2(d.x - c.x, d.z - c.z) - c.heading);
+    const clear = (dir: number) => {
+      const span = dir > 0 ? (((sD - sT) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) : -((((sT - sD) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
+      for (let k = 0; k <= 1; k += 0.01) {
+        c.slew = sT + span * k;
+        if (craneHits(c)) return false;
+      }
+      return true;
+    };
+    expect(clear(1) || clear(-1)).toBe(true);
   });
 
   it('counterweight only at the site, on the outriggers', () => {

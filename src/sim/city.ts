@@ -121,17 +121,21 @@ export const KRL_CLEAR = 6.6; // nothing may hang lower than this over a track w
 
 // ---------- the work zone and the start ----------
 /** Where the lift plan puts the crane: on the closed southbound lane of Jl. Latumeten, north of the rails. */
-// found by search: luffing from flat and a full swing with 57.6 m clear of the piers, pads clear of houses and piers,
-// ±45 m to the span and to the trailers
-export const WORK_SPOT = { x: 86.0, z: -17.8, heading: -0.34, r: 4 };
+// found by search with every house round the site as an obstacle, and still clear when parked 1 m off or turned 3°:
+// the boom goes up from flat; with it steep (±57°, 57.6 m) it swings left from over the trailers round to the span
+// (the lane is too narrow between the houses for a full turn: the lift plan's swing sector), then comes down to ±40°
+// over the span; pads clear of houses and piers; ±48 m to the span, trailers 27 m behind
+export const WORK_SPOT = { x: 84.9, z: -23.6, heading: -0.42, r: 4 };
+/** Boom angle for swinging between the trailers and the span (rad). */
+export const SWING_ANGLE = 1.0;
 /** The convoy forms up on Jl. Pangeran Tubagus Angke (eastbound), west of the toll road. */
 export const CITY_START = { x: -740, z: -2032, heading: Math.PI / 2 };
 /** Trailers with the girders wait on Jl. Dr. Makaliwe I, east of the junction. */
 // on the closed lane behind the lift-plan spot, side by side along the road, prime movers to the north (found by search
 // clear of house footprints, piers and the outrigger square, ±28 m from the crane). They drive in once the crane is set
 // up and the counterweight trucks have left (the crane comes in this way).
-const TR_YAW = -0.34 + Math.PI / 2;
-const TR_C = [92.0, -44.8];
+const TR_YAW = WORK_SPOT.heading + Math.PI / 2;
+const TR_C = [WORK_SPOT.x - Math.sin(WORK_SPOT.heading) * 27, WORK_SPOT.z - Math.cos(WORK_SPOT.heading) * 27];
 export const TRAILERS = [-2.3, 2.3].map((o) => ({ x: TR_C[0] + Math.sin(TR_YAW) * o, z: TR_C[1] + Math.cos(TR_YAW) * o, yaw: TR_YAW }));
 export const TRAILER_LEN = 32;
 
@@ -147,6 +151,9 @@ function rnd(seed: number) {
 
 /** Resample the route every 8 m and keep it clear of the piers. */
 function prepareRoute(d: CityData) {
+  // the last stretch: into the closed lane, lined up with the lift-plan spot's heading
+  d.route = [...d.route, [97, -62], [94.5, -52], [91.0, -37.3], [WORK_SPOT.x, WORK_SPOT.z]];
+  d.routeW = [...d.routeW, 14.2, 14.2, 14.2, 14.2];
   const out: [number, number][] = [];
   const w: number[] = [];
   for (let i = 1; i < d.route.length; i++) {
@@ -159,7 +166,7 @@ function prepareRoute(d: CityData) {
     }
   }
   // beside a pier the lanes keep clear of its column; under a low crosshead (ramp) clear of the crosshead too
-  const sideAt = (s: number) => (pierCap(s) - 1.8 < 8.2 ? CAP_HALF + 2 : 4.8);
+  const sideAt = (s: number) => (pierCap(s) - 1.8 < 8.2 ? CAP_HALF + 2 : 6.3);
   for (const p of out) {
     const rx = p[0] - DECK.x;
     const rz = p[1] - DECK.z;
@@ -167,10 +174,14 @@ function prepareRoute(d: CityData) {
     const o = rx * DECK.dz - rz * DECK.dx;
     // only beside a pier: pushed out to the side it is already on (the lanes pass the piers left and right; in the
     // gaps between piers the road may cross under the deck line)
-    const pier = PIERS.find((ps) => Math.abs(ps - s) < 10);
-    const side = pier === undefined ? 0 : sideAt(pier);
-    if (pier !== undefined && Math.abs(o) < side) {
-      const q = deckAt(s, o < 0 ? -side : side);
+    // a smooth bulge round the nearest pier (a kink would swing the 22.5 m crane's overhangs into it)
+    const pier = PIERS.reduce((a, ps) => (Math.abs(ps - s) < Math.abs(a - s) ? ps : a), PIERS[0]);
+    const ds = Math.abs(pier - s);
+    const side = sideAt(pier);
+    if (ds < 28 && Math.abs(o) < side) {
+      const w = 0.5 * (1 + Math.cos((Math.PI * ds) / 28));
+      const no = o + (o < 0 ? -1 : 1) * (side - Math.abs(o)) * w;
+      const q = deckAt(s, no);
       p[0] = q.x;
       p[1] = q.z;
     }

@@ -513,12 +513,15 @@ function Counterweight() {
   const n = 6;
   const per = SPEC.counterweights[SPEC.counterweights.length - 1] / n;
   const stripes = useStripeMat();
+  const tray = useRef<THREE.Group>(null);
   useFrame(() => {
     const share = cr.cwTarget !== cr.cw ? cr.cw + (cr.cwTarget - cr.cw) * cr.cwT : cr.cw;
     slabs.current.forEach((g, i) => g && (g.visible = share > per * (i + 0.5)));
+    // the tray travels separately (off for the road) and is fitted with the counterweight
+    tray.current!.visible = cr.cw > 0 || cr.cwTarget > 0;
   });
   return (
-    <group position={[0, DECK + 1.6, SPEC.cwArm]}>
+    <group ref={tray} position={[0, DECK + 1.6, SPEC.cwArm]}>
       <RB s={[6.4, 0.5, 4.4]} r={0.06} m={M.zlGunDark} position={[0, 0, 0]} />
       {/* tray detail: stacking pins, lifting eyes, hazard edges, the name on the back */}
       <Bake>

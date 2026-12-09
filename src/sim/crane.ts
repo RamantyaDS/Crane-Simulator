@@ -705,8 +705,8 @@ export function craneHits(c: Crane): string | null {
   add(-SPEC.width / 2, -SPEC.carrierLen / 2, SPEC.width / 2, SPEC.carrierLen / 2, 0.3, SPEC.deckY + 1.2, 'c', 'carrier');
   const w = SPEC.cwBox;
   if (c.cw > 0) add(-w.x, SPEC.cwArm - w.z, w.x, SPEC.cwArm + w.z, w.y0, w.y1, 'u', 'counterweight');
-  // the Zoomlion's counterweight tray stays on the upper even with no slabs on it
-  if (SPEC.model === 'zoomlion') add(-3.2, SPEC.cwArm - 2.2, 3.2, SPEC.cwArm + 2.2, SPEC.deckY + 1.3, SPEC.deckY + 1.9, 'u', 'tray counterweight');
+  // the Zoomlion's counterweight tray: off for road travel, fitted with the counterweight
+  if (SPEC.model === 'zoomlion' && (c.cw > 0 || c.cwTarget > 0)) add(-3.2, SPEC.cwArm - 2.2, 3.2, SPEC.cwArm + 2.2, SPEC.deckY + 1.3, SPEC.deckY + 1.9, 'u', 'tray counterweight');
   // only what the boom or the carrier could reach (the city has hundreds of obstacles)
   const reach = c.length + SPEC.headLen + c.fly + SPEC.carrierLen;
   const near = (b: Obb) => Math.abs(b.x - c.x) < reach + b.hx + b.hz && Math.abs(b.z - c.z) < reach + b.hx + b.hz;
@@ -766,7 +766,7 @@ function assist(c: Crane, dt: number) {
     const p = plan(L.def, rig);
     const lift = liftPoint(L, p);
     const d = Math.hypot(c.hook.x - lift.x, c.hook.z - lift.z);
-    if (d < 5 && c.hook.y - lift.y < p.height + 3) {
+    if (d < 5 && c.hook.y - lift.y < p.height + 2.3) {
       assistAt = c.time;
       Object.assign(c.hook, { x: lift.x, z: lift.z, vx: 0, vz: 0 });
       attachRig(c, rig.id);
