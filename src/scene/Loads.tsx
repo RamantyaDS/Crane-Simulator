@@ -11,6 +11,8 @@ import { Bake } from './Bake';
 import { blockWorld } from './Crane';
 import { Genset } from './genset/Genset';
 import { CITY } from '../sim/map';
+import { cv } from '../sim/convoy';
+import { WORK_SPOT } from '../sim/city';
 import { Box, Cyl, M, useCanvasTexture } from './parts';
 
 const C = {
@@ -497,6 +499,8 @@ function OneLoad({ L }: { L: LoadState }) {
   const e = useMemo(() => new THREE.Euler(), []);
   useFrame(() => {
     const g = ref.current!;
+    // city: the girders arrive with their trailers
+    g.visible = !CITY || cv.trailersIn || L.placed || cr.attached >= 0;
     const N = L.def.bolt && L.placed ? nacelleUp(cr) : null;
     if (N) {
       // a bolted blade turns with the hub: nacelle frame, hub centre, rotor angle, then out along its flange
@@ -829,7 +833,14 @@ function TargetArrow() {
   useFrame(({ clock }) => {
     const g = ref.current!;
     const L = cr.loads[cr.target];
-    g.visible = !!L && !L.placed && !cr.failed;
+    // during the drive and at arrival it points at the lift-plan box; the girders once their trailers are in
+    if (cv.phase === 'konvoi' || cv.phase === 'tiba') {
+      g.visible = !cr.failed;
+      g.position.set(WORK_SPOT.x, 14 + Math.sin(clock.elapsedTime * 3) * 1.2, WORK_SPOT.z);
+      g.rotation.y = clock.elapsedTime;
+      return;
+    }
+    g.visible = !!L && !L.placed && !cr.failed && cv.trailersIn;
     if (!g.visible) return;
     const air = cr.attached >= 0;
     const d = L.def.dest;

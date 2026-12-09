@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { CAP_HALF, TRAILER_LEN, CATENARY_Y, CITY_DATA, DECK, DECK_S0, DECK_S1, DECK_W, DECK_YAW, GIRDER, JPO_Y, PIERS, SPAN, STREET, TRACKS, TRAILERS, WORK_SPOT, deckAt, deckTop, pierCap } from '../../sim/city';
 import { LeafTrees, type TreeAt } from '../treeKit';
+import { routeAt, routeLength } from '../../sim/convoy';
 import { useCanvasTexture } from '../parts';
 import { GeoBuf, dashes, polygon, ribbon, wall } from './cityGeo';
 import { CityVehicles } from './CityVehicles';
@@ -400,28 +401,16 @@ function Flyover({ m }: { m: Mats }) {
 function WorkZone({ m }: { m: Mats }) {
   const geo = useMemo(() => {
     const g = new GeoBuf();
-    const h = WORK_SPOT.heading;
-    const fx = Math.sin(h);
-    const fz = Math.cos(h);
-    // barriers across the closed lane, behind the trailers' street and at the crossing
-    const line = (cx: number, cz: number, len: number, yaw: number) => {
-      const n = Math.floor(len / 2);
-      for (let i = 0; i < n; i++) {
-        const t = -len / 2 + 1 + i * 2;
-        g.colour = i % 2 ? [0.95, 0.95, 0.93] : [0.93, 0.4, 0.08];
-        g.box(cx + Math.cos(yaw) * t, 0.45, cz - Math.sin(yaw) * t, 0.95, 0.45, 0.3, yaw);
-      }
-    };
-    // along both sides of the work zone
-    for (const side of [-1, 1]) {
-      const off = side * 9.5;
-      for (let k = -20; k < 70; k += 2) {
-        g.colour = (k / 2) % 2 ? [0.95, 0.95, 0.93] : [0.93, 0.4, 0.08];
-        g.box(WORK_SPOT.x + fx * k + fz * off, 0.45, WORK_SPOT.z + fz * k - fx * off, 0.3, 0.45, 0.95, h);
+    // water barriers in rows across the closed lane: behind the escort's rear car and ahead towards the crossing
+    const end = routeLength();
+    for (const back of [80, -26]) {
+      const p = routeAt(end - back);
+      const yaw = p.heading; // the row runs across the road: local x across
+      for (let t = -9; t <= 9; t += 2) {
+        g.colour = Math.round(t / 2) % 2 ? [0.95, 0.95, 0.93] : [0.93, 0.4, 0.08];
+        g.box(p.x + Math.cos(yaw) * t, 0.45, p.z - Math.sin(yaw) * t, 0.95, 0.45, 0.3, yaw);
       }
     }
-    line(WORK_SPOT.x - fx * 28, WORK_SPOT.z - fz * 28, 14, h + Math.PI / 2 - Math.PI / 2);
-    void line;
     return g.geometry();
   }, []);
   // lift plan box on the road: outrigger square 16 × 16 m around the spot

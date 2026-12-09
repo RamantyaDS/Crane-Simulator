@@ -127,10 +127,12 @@ export const WORK_SPOT = { x: 86.0, z: -17.8, heading: -0.34, r: 4 };
 /** The convoy forms up on Jl. Pangeran Tubagus Angke (eastbound), west of the toll road. */
 export const CITY_START = { x: -740, z: -2032, heading: Math.PI / 2 };
 /** Trailers with the girders wait on Jl. Dr. Makaliwe I, east of the junction. */
-// along Jl. Dr. Makaliwe I's straight east of the bend, side by side across it (prime movers at the east end)
-const TR_U = [0.945, 0.326];
-const TR_C = [120 + TR_U[0] * 4.5, -37 + TR_U[1] * 4.5];
-export const TRAILERS = [-2.2, 2.2].map((o) => ({ x: TR_C[0] - TR_U[1] * o, z: TR_C[1] + TR_U[0] * o, yaw: Math.atan2(-TR_U[1], TR_U[0]) }));
+// on the closed lane behind the lift-plan spot, side by side along the road, prime movers to the north (found by search
+// clear of house footprints, piers and the outrigger square, ±28 m from the crane). They drive in once the crane is set
+// up and the counterweight trucks have left (the crane comes in this way).
+const TR_YAW = -0.34 + Math.PI / 2;
+const TR_C = [92.0, -44.8];
+export const TRAILERS = [-2.3, 2.3].map((o) => ({ x: TR_C[0] + Math.sin(TR_YAW) * o, z: TR_C[1] + Math.cos(TR_YAW) * o, yaw: TR_YAW }));
 export const TRAILER_LEN = 32;
 
 function rnd(seed: number) {

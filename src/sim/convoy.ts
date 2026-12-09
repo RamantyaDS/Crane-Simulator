@@ -56,6 +56,7 @@ export interface Convoy {
   offRoute: number;
   busway: number;
   krl: number;
+  trailersIn: boolean; // the girder trailers have driven in behind the crane
   coll0: number;
   lock0: number; // lockouts before the lifts (the RCL locks out on tyres while driving: not a fault)
   start: number;
@@ -85,6 +86,7 @@ export const cv: Convoy = {
   offRoute: 0,
   busway: 0,
   krl: 0,
+  trailersIn: false,
   coll0: 0,
   lock0: 0,
   start: 0,
@@ -184,8 +186,9 @@ export function initConvoy(c: Crane) {
   const h = WORK_SPOT.heading;
   // the escort parks ahead and behind on the closed lane; the counterweight trucks behind the crane
   const at = (back: number, side: number) => ({ x: WORK_SPOT.x - Math.sin(h) * back + Math.cos(h) * side, z: WORK_SPOT.z - Math.cos(h) * back - Math.sin(h) * side, heading: h });
-  Object.assign(PARKS, { patwal: at(-20, 3), pilot: at(-15, -4), rear: at(60, 0), cw: [at(28, -1), at(44, -1)] });
-  RULES.assist = true;
+  Object.assign(PARKS, { patwal: at(-17, 3), pilot: at(-12, -4), rear: at(68, -3), cw: [at(28, -1), at(44, -1)], away: [routePose(110), routePose(128)] });
+  RULES.assist = false; // on once the girders are here
+  RULES.rig = () => (cv.trailersIn ? null : 'Girder belum datang: trailer masuk setelah crane berdiri di outrigger dan counterweight terpasang.');
   RULES.counterweight = (cr) => {
     if (cv.phase === 'konvoi') return 'Counterweight dibawa truk pengawal terpisah: dipasang nanti di lokasi kerja.';
     if (cr.onTyres || cr.beam < SPEC.outrigger.full.x - 0.05) return 'Pasang outrigger penuh dan angkat crane dari roda dulu, baru counterweight dari truk.';
@@ -193,7 +196,7 @@ export function initConvoy(c: Crane) {
     if (!parked) return 'Truk counterweight belum merapat, tunggu sebentar.';
     return null;
   };
-  Object.assign(cv, { phase: 'konvoi', s: 0, trains: [], nextTrain: 60, gate: false, warnAt: -1, radio: [], said: new Set(), speeding: 0, close: 0, offRoute: 0, busway: 0, krl: 0, coll0: c.collisions, lock0: 0, start: c.time, end: 0, cooldown: {} });
+  Object.assign(cv, { phase: 'konvoi', s: 0, trains: [], nextTrain: 60, gate: false, warnAt: -1, radio: [], said: new Set(), speeding: 0, close: 0, offRoute: 0, busway: 0, krl: 0, trailersIn: false, coll0: c.collisions, lock0: 0, start: c.time, end: 0, cooldown: {} });
   const mk = (kind: CarKind, gap: number, hx: number, hz: number): Car => ({ kind, gap, lane: 0, s: 0, v: 0, x: 0, z: 0, heading: 0, hx, hz, park: null, beacon: true });
   cv.cars = [mk('patwal', 75, 0.45, 1.1), mk('pilot', 42, 1.0, 2.4), mk('rear', -34, 1.0, 2.4), mk('cw', -58, 1.3, 6.2), mk('cw', -78, 1.3, 6.2)];
   // the counterweight travels on the trucks
@@ -209,6 +212,12 @@ export function initConvoy(c: Crane) {
     place(car);
   }
   say('Patwal', 'Konvoi siap di Jl. Pangeran Tubagus Angke. Ikuti mobil pilot, maksimal 25 km/jam, jangan masuk jalur busway. Tujuan: flyover Latumenten, perlintasan rel Grogol.');
+}
+
+/** A pose on the route this far back from its end (escort parking behind the work zone). */
+function routePose(back: number): Pose {
+  const p = routeAt(S[S.length - 1] - back);
+  return { x: p.x, z: p.z, heading: p.heading };
 }
 
 function place(car: Car) {
@@ -259,7 +268,7 @@ function solids(): Solid[] {
 
 /** Where the escort waits at the site: blocking the road ahead, behind, and the counterweight trucks by the crane. */
 type Pose = { x: number; z: number; heading: number };
-const PARKS: { patwal: Pose; pilot: Pose; rear: Pose; cw: Pose[] } = { patwal: { x: 0, z: 0, heading: 0 }, pilot: { x: 0, z: 0, heading: 0 }, rear: { x: 0, z: 0, heading: 0 }, cw: [] };
+const PARKS: { patwal: Pose; pilot: Pose; rear: Pose; cw: Pose[]; away: Pose[] } = { patwal: { x: 0, z: 0, heading: 0 }, pilot: { x: 0, z: 0, heading: 0 }, rear: { x: 0, z: 0, heading: 0 }, cw: [], away: [] };
 
 export function stepConvoy(c: Crane, dt: number) {
   const end = S[S.length - 1];
@@ -272,7 +281,9 @@ export function stepConvoy(c: Crane, dt: number) {
   for (const car of cv.cars) {
     // the leading cars go on to their places past the lift-plan spot as the crane comes near; everyone parks on arrival
     const lead = car.gap > 0 && cv.s + car.gap > end - 2;
-    const park = cv.phase === 'konvoi' && !lead ? null : car.kind === 'cw' ? PARKS.cw[cwIdx++] : PARKS[car.kind as 'patwal' | 'pilot' | 'rear'];
+    // the counterweight trucks leave once their slabs are on the crane, making room for the girder trailers
+    const gone = car.kind === 'cw' && (cv.phase === 'angkat' || cv.phase === 'selesai');
+    const park = cv.phase === 'konvoi' && !lead ? null : car.kind === 'cw' ? (gone ? PARKS.away[cwIdx++] : PARKS.cw[cwIdx++]) : PARKS[car.kind as 'patwal' | 'pilot' | 'rear'];
     if (park) {
       // drive to the parking spot along the road end, then straight in
       const dx = park.x - car.x;
@@ -322,6 +333,12 @@ export function stepConvoy(c: Crane, dt: number) {
     cv.phase = 'angkat';
     cv.lock0 = c.lockouts;
     say('Pengawas', 'Counterweight terpasang. Girder ada di trailer di Jl. Dr. Makaliwe I. Pakai hook block 250 t, boom ±57,6 m, sling girder 18 m, angkat satu per satu ke bentang rel. Pantau jadwal KRL!');
+  }
+  // the trailers drive in once both counterweight trucks are well clear
+  if (cv.phase === 'angkat' && !cv.trailersIn && cv.cars.filter((k) => k.kind === 'cw').every((k) => Math.hypot(k.x - WORK_SPOT.x, k.z - WORK_SPOT.z) > 75)) {
+    cv.trailersIn = true;
+    RULES.assist = true;
+    say('Pengawas', 'Trailer girder sudah masuk di belakang crane. Ikuti panah kuning ke girder pertama.');
   }
   if (cv.phase === 'angkat' && c.loads.every((l) => l.placed)) {
     cv.phase = 'selesai';
@@ -409,5 +426,7 @@ export function skipDrive(c: Crane) {
     Object.assign(car, { x: p.x, z: p.z, heading: p.heading, v: 0 });
   }
   cv.phase = 'tiba';
+  cv.trailersIn = false;
+  RULES.assist = false;
   say('Pengawas', 'Konvoi dilewati. Crane di titik LIFT PLAN: pasang outrigger penuh dan auto-level.');
 }

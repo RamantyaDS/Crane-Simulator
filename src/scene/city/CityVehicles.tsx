@@ -234,8 +234,12 @@ function Escort() {
 
 /** Lowbed trailers with a prime mover at the front (east): the girders rest on the decks. */
 function Trailers() {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    ref.current!.visible = cv.trailersIn;
+  });
   return (
-    <>
+    <group ref={ref}>
       {TRAILERS.map((t, i) => (
         <group key={i} position={[t.x, 0, t.z]} rotation={[0, t.yaw, 0]}>
           <Bake>
@@ -258,7 +262,7 @@ function Trailers() {
           </Bake>
         </group>
       ))}
-    </>
+    </group>
   );
 }
 

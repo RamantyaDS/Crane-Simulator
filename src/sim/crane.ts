@@ -20,7 +20,7 @@ import { BLOCKS, FLY, SPEC, maxParts, maxTorque, type BlockId } from './spec';
 const G = 9.81;
 
 /** Extra rules a mission adds (the city: counterweight only from the escort trucks, on the outriggers). */
-export const RULES: { counterweight?: (c: Crane, t: number) => string | null; assist?: boolean } = {};
+export const RULES: { counterweight?: (c: Crane, t: number) => string | null; assist?: boolean; rig?: () => string | null } = {};
 export type EngineState = 'off' | 'starting' | 'running' | 'stopping';
 export type SteerMode = 'front' | 'rear' | 'all' | 'crab';
 export type Dir = 'F' | 'N' | 'R';
@@ -488,6 +488,8 @@ export function setBlock(c: Crane, id: BlockId, parts: number) {
 
 /** Fit a rigging set to the hook and hook it onto the selected load (the hook must be over it and low). */
 export function attachRig(c: Crane, rigId: string) {
+  const blocked = RULES.rig?.();
+  if (blocked) return say(c, blocked);
   const L = c.loads[c.target];
   const rig = RIGGING.find((r) => r.id === rigId)!;
   const p = plan(L.def, rig);
