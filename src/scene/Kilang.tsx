@@ -6,7 +6,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { upperToWorld } from '../sim/crane';
-import { KSPOT, MAT_ZONE, TAIL, kl, tailHeadY } from '../sim/kilang';
+import { MAT_ZONE, TAIL, kl, spot, tailHeadY } from '../sim/kilang';
 import { SPEC } from '../sim/spec';
 import { cr } from '../store';
 import { Bake } from './Bake';
@@ -58,7 +58,7 @@ function Mats() {
       });
       im.instanceMatrix.needsUpdate = true;
     }
-    im.count = Math.floor(list.current.length * (kl.phase === 'matras' ? 0 : kl.matT));
+    im.count = Math.floor(list.current.length * (kl.phase === 'rencana' ? 0 : kl.matT));
   });
   return <instancedMesh ref={ref} args={[UNIT, STEEL, 520]} receiveShadow castShadow={false} frustumCulled={false} />;
 }
@@ -87,7 +87,7 @@ function Assembly() {
       crib.current!.rotation.y = Math.atan2(dx, dz);
     }
     // assembled so far: the foot section is there from the start
-    const building = kl.phase === 'matras' || kl.phase === 'pasang' || kl.phase === 'rakit';
+    const building = kl.phase === 'rencana' || kl.phase === 'pasang' || kl.phase === 'rakit';
     if (building) {
       const reach = 10 + (kl.phase === 'rakit' ? kl.boomT : 0) * (BOOM_LEN + 6 - 10);
       plane.normal.set(-dx, 0, -dz);
@@ -188,8 +188,10 @@ function TailCrane() {
 
 function LiftPlan() {
   const ring = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ff6a00', transparent: true, opacity: 0.85, depthWrite: false }), []);
+  const g = useRef<THREE.Group>(null);
+  useFrame(() => g.current?.position.set(spot().x, 0.32, spot().z));
   return (
-    <group position={[KSPOT.x, 0.32, KSPOT.z]}>
+    <group ref={g}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} material={ring}>
         <ringGeometry args={[1.2, 1.5, 32]} />
       </mesh>

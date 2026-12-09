@@ -1037,3 +1037,159 @@ button.on {
   color: var(--accent);
   border-color: var(--accent);
 }
+.liftplan {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(860px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  background: rgba(13, 17, 21, 0.97);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 18px;
+  z-index: 15;
+  font-size: 13px;
+}
+.liftplan h2 {
+  margin: 0 0 2px;
+  font-size: 18px;
+  color: var(--accent);
+}
+.liftplan h3 {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--dim);
+  font-weight: 600;
+}
+.liftplan .sub {
+  margin: 0 0 6px;
+  color: var(--dim);
+}
+.lpgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 700px) {
+  .lpgrid {
+    grid-template-columns: 1fr;
+  }
+}
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.seg button {
+  flex: 1 1 30%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+}
+.seg button span {
+  font-size: 11px;
+  color: var(--dim);
+}
+.seg button.on {
+  border-color: var(--accent);
+  background: rgba(240, 160, 30, 0.14);
+}
+.liftplan input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.sketch {
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 300px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+}
+.sketch .mats {
+  fill: rgba(160, 170, 180, 0.12);
+  stroke: rgba(160, 170, 180, 0.5);
+  stroke-width: 0.3;
+  stroke-dasharray: 1 1;
+}
+.sketch .vessel {
+  fill: #8d99a3;
+}
+.sketch .found {
+  fill: none;
+  stroke: #2fb36b;
+  stroke-width: 0.6;
+}
+.sketch .tail {
+  fill: #e8c21c;
+}
+.sketch .crawler {
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 0.4;
+}
+.sketch .on .crawler {
+  stroke: var(--accent);
+  stroke-width: 0.8;
+  fill: rgba(240, 160, 30, 0.15);
+}
+.sketch text {
+  font-size: 4px;
+  fill: var(--text);
+  text-anchor: middle;
+}
+.sketch .off text {
+  fill: var(--dim);
+}
+.sketch .rad {
+  stroke: var(--accent);
+  stroke-width: 0.4;
+  stroke-dasharray: 1.2 0.8;
+}
+.sketch .lbl {
+  font-size: 3px;
+  fill: var(--dim);
+  text-anchor: start;
+}
+.checks {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+.checks li {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--dim);
+}
+.checks li.ok b {
+  color: var(--ok);
+}
+.checks li.bad b {
+  color: var(--warn);
+}
+.liftplan .big {
+  width: 100%;
+  margin-top: 12px;
+}
+.liftplan .big.warnbtn {
+  background: rgba(224, 83, 60, 0.18);
+  border: 1px solid var(--warn);
+  color: var(--text);
+}
+.mission .plannote {
+  font-size: 11px;
+  color: var(--dim);
+}

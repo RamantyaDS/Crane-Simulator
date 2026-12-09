@@ -283,7 +283,7 @@ export const raiseBoost = () => (SPEC.crawler ? 3 : 1);
 
 // ---------- geometry ----------
 
-const blockOf = (c: Crane) => (c.fly > 0 && SPEC.flyBall ? BLOCKS[0] : BLOCKS.find((b) => b.id === c.block)!);
+export const blockOf = (c: Crane) => (c.fly > 0 && SPEC.flyBall ? BLOCKS[0] : BLOCKS.find((b) => b.id === c.block)!);
 const partsOf = (c: Crane) => (c.fly > 0 && SPEC.flyBall ? 1 : c.parts);
 
 /** Rope run from the drum along the boom (and fly) to the head, used for the hook's hanging length. */

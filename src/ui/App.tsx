@@ -821,8 +821,8 @@ function Intro() {
           </ol>
         ) : KILANG ? (
           <ol>
-            <li>Pilih matras yang cukup untuk tekanan track saat angkat penuh. Kru merakit boom, lalu kamu menaikkannya (angin di bawah 9 m/s).</li>
-            <li>Jalan di atas matras ke titik LIFT PLAN, muat ballast superlift 2 000 t, pasang lifting beam.</li>
+            <li>Susun lift plan: matras, titik berdiri crane, ballast superlift, dan jam angkat. Editor menghitung tekanan tanah, kapasitas di radius ambil dan set, jendela tray superlift, jadwal, dan angin. Tanda tangani.</li>
+            <li>Kru memasang matras dan merakit boom, lalu kamu menaikkannya (angin di bawah 9 m/s). Jalan ke titik LIFT PLAN, muat ballast sesuai rencana, pasang lifting beam.</li>
             <li>Tandem upending dengan crane tailing: tray superlift digantung (K) saat sling tegang, hoist pelan menjelang tegak (C presisi). Set di pondasi, turunkan tray SEBELUM beban lepas.</li>
           </ol>
         ) : (

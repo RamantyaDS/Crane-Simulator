@@ -4,13 +4,14 @@
 // crane (AI, limited speed) holding the foot, the wind window of the forecast, and the superlift tray that must hang to
 // lift and must be set down again before the load comes off. Pure logic, stepped with the crane; the scene and the
 // panel read `kl`. Soil, mats, wind limits and the tailing crane are estimates for a playable mission.
-import { RULES, detachRig, pads, stabilityMargin, tipWorld, type Crane } from './crane';
+import { RULES, blockOf, detachRig, pads, radius, stabilityMargin, tipWorld, type Crane } from './crane';
+import { sanyKg } from './chart';
 import { toWorld } from './geom';
 import { KILANG } from './map';
 import { LOADS, START_SANY } from './site';
 import { SPEC } from './spec';
 
-export type KPhase = 'matras' | 'pasang' | 'rakit' | 'naik' | 'jalan' | 'angkat' | 'selesai';
+export type KPhase = 'rencana' | 'pasang' | 'rakit' | 'naik' | 'jalan' | 'angkat' | 'selesai';
 
 /** Allowable bearing of the refinery's compacted fill under a crawler (kPa). */
 export const SOIL = 300;
@@ -24,10 +25,22 @@ export const MATS = [
 export type MatId = (typeof MATS)[number]['id'];
 /** Where the crew lays the mats: the assembly pad round the start, the walkway and the lift pad. */
 export const MAT_ZONE = { x0: -14, x1: 20, z0: -176, z1: -90 };
-/** The lift plan: where the crane stands (closer than the factory job's spot: the reactor at about 21 m), and the
- *  superlift ballast it calls for. */
-export const KSPOT = { x: 5, z: -104, heading: 0 };
-export const PLAN_CW = 2000;
+/** Where the crane may stand on the lift pad (the player's lift plan picks one): the reactor's top trunnions lie at
+ *  PICK, the foundation at the reactor's destination. */
+export const SPOTS = [
+  { name: 'A · dekat pondasi', x: -2, z: -100, heading: 0 },
+  { name: 'B · tengah pad', x: 5, z: -104, heading: 0 },
+  { name: 'C · dekat reaktor', x: 10, z: -110, heading: 0 },
+];
+export const PICK = { x: 25, z: -110 };
+export const CW_OPTS = [1500, 2000, 3000];
+/** The plan's limit for a critical lift: the hook load at most this share of the rated capacity. */
+export const PLAN_PCT = 0.85;
+/** Peak pressure under the most loaded track end with the reactor hanging (kPa, before the mats spread it). */
+export const PEAK_KPA = 1600;
+/** Hours the plan allows from the planned start for the upending and the set. */
+export const LIFT_HOURS = 2;
+export const spot = () => SPOTS[kl.plan.spot];
 export const inMats = (x: number, z: number) => x > MAT_ZONE.x0 && x < MAT_ZONE.x1 && z > MAT_ZONE.z0 && z < MAT_ZONE.z1;
 
 /** The boom lies on its cribbing, head about 2.4 m up, pointing south from the start. */
@@ -79,6 +92,9 @@ export interface Kilang {
   maxPct: number; // RCL peak during the lift
   windEvents: number;
   backAlarms: number;
+  plan: { mat: MatId; spot: number; cw: number; hour: number; faults: number };
+  liftAt: number; // clock when the reactor first left its lying position (0 = not yet)
+  liftCw: number;
   sinkMsg: boolean;
   radio: Radio[];
   said: Set<string>;
@@ -89,7 +105,7 @@ export interface Kilang {
 }
 
 export const kl: Kilang = {
-  phase: 'matras',
+  phase: 'rencana',
   clock: START_HOUR,
   mat: null,
   matT: 0,
@@ -103,6 +119,9 @@ export const kl: Kilang = {
   maxPct: 0,
   windEvents: 0,
   backAlarms: 0,
+  plan: { mat: 'kayu', spot: 0, cw: 1500, hour: 9, faults: 0 },
+  liftAt: 0,
+  liftCw: 0,
   sinkMsg: false,
   radio: [],
   said: new Set(),
@@ -155,7 +174,10 @@ export function tailHeadY(x: number, z: number) {
 
 export function initKilang(c: Crane) {
   Object.assign(kl, {
-    phase: 'matras',
+    phase: 'rencana',
+    plan: { mat: 'kayu', spot: 0, cw: 1500, hour: 9, faults: 0 },
+    liftAt: 0,
+    liftCw: 0,
     clock: START_HOUR,
     mat: null,
     matT: 0,
@@ -180,7 +202,7 @@ export function initKilang(c: Crane) {
   kl.tail = { x: f.x, z: f.z, y: f.y, on: true, released: 0, deg: 0, kg: 0, over: 0 };
   // the crane at the assembly pad, facing the lift pad, the boom to be built on the ground behind it (south)
   SPEC.angleMin = boomLie();
-  SPEC.counterweights = [0, 1500, PLAN_CW, 3000];
+  SPEC.counterweights = [0, ...CW_OPTS];
   Object.assign(c, { x: START_SANY.x, z: START_SANY.z, heading: START_SANY.heading, slew: Math.PI, angle: boomLie(), cw: 0, cwTarget: 0, cwT: 0, swingLock: false, sink: [0, 0, 0, 0] });
   c.drum = c.length + SPEC.headLen + 2 + 2.2 * c.parts;
   const t = tipWorld(c);
@@ -191,12 +213,12 @@ export function initKilang(c: Crane) {
   RULES.counterweight = (cc) => {
     if (kl.phase !== 'angkat') return 'Counterweight superlift dimuat di titik angkat sesuai lift plan: selesaikan boom dan jalan ke pad dulu.';
     if (kl.trayH > 0) return 'Turunkan tray superlift ke bloknya dulu sebelum menambah/mengurangi counterweight.';
-    if (Math.hypot(cc.x - KSPOT.x, cc.z - KSPOT.z) > 2) return 'Counterweight dimuat di titik angkat.';
+    if (Math.hypot(cc.x - spot().x, cc.z - spot().z) > 2) return 'Counterweight dimuat di titik angkat.';
     return null;
   };
   RULES.rig = () => (kl.phase !== 'angkat' ? 'Rigging reaktor setelah crane berdiri di titik angkat.' : null);
   RULES.block = (cc, what) => {
-    if (kl.phase === 'matras' || kl.phase === 'pasang' || kl.phase === 'rakit') {
+    if (kl.phase === 'rencana' || kl.phase === 'pasang' || kl.phase === 'rakit') {
       if (what === 'luffUp') return kl.phase === 'rakit' ? 'Boom masih dirakit kru: tunggu selesai.' : 'Matras dan boom belum siap.';
       if (what === 'swing') return 'Boom masih rebah di cribbing: jangan swing.';
     }
@@ -207,7 +229,7 @@ export function initKilang(c: Crane) {
     if (busy && (what === 'hoistUp' || what === 'swing') && cc.wind > LIFT_LIMIT) return `Angin ${t1(cc.wind)} m/s melebihi batas lift plan ${t1(LIFT_LIMIT)} m/s: tahan, hanya boleh turun.`;
     return null;
   };
-  radio(c, 'Lift supervisor', 'Selamat pagi. Tanah urug di plot ini cuma kuat 300 kPa. Pilih matras untuk jalur dan pad angkat, lalu kru memasangnya.');
+  radio(c, 'Lift supervisor', 'Selamat pagi. Sebelum kerja, susun lift plan: matras, titik berdiri crane, ballast superlift, dan jam angkat. Periksa hitungannya, lalu tanda tangani.');
 }
 
 /** Pressure the soil sees under the most loaded track end, and what the soil there allows. */
@@ -222,8 +244,7 @@ export function groundCheck(c: Crane) {
   return worst;
 }
 
-export function chooseMat(c: Crane, id: MatId) {
-  if (kl.phase !== 'matras') return;
+function chooseMat(c: Crane, id: MatId) {
   const m = MATS.find((x) => x.id === id)!;
   kl.mat = id;
   kl.phase = id === 'none' ? 'rakit' : 'pasang';
@@ -250,6 +271,7 @@ export function waitWind(c: Crane) {
   const limit = kl.phase === 'naik' ? RAISE_LIMIT : LIFT_LIMIT;
   const h0 = kl.clock;
   while (windAt(kl.clock) > limit - 1.2 && kl.clock < h0 + 8) kl.clock += 0.05;
+  if (kl.phase === 'angkat' && kl.clock < kl.plan.hour) kl.clock = kl.plan.hour;
   c.windSet = c.wind = windAt(kl.clock);
   radio(c, 'Lift supervisor', `Menunggu angin reda: sekarang ${fmtH(kl.clock)}, angin ${t1(c.wind)} m/s.`);
 }
@@ -265,8 +287,8 @@ export function toggleTray(c: Crane) {
     return radio(
       c,
       'Lift supervisor',
-      c.cw > PLAN_CW
-        ? `JANGAN! Ballast ${c.cw.toLocaleString('id-ID')} t melebihi lift plan: beban yang dibutuhkan untuk menggantung tray lebih dari kapasitas tanpa superlift. Turunkan ke ${PLAN_CW.toLocaleString('id-ID')} t.`
+      c.cw > 2000
+        ? `JANGAN! Ballast ${c.cw.toLocaleString('id-ID')} t terlalu berat: beban yang dibutuhkan untuk menggantung tray lebih dari kapasitas tanpa superlift.`
         : 'JANGAN! Beban di hook belum cukup: tray digantung sekarang membuat crane terjungkal ke belakang. Hoist sampai sling menegang (±1 500 t) dulu.',
     );
   kl.trayCmd = 1;
@@ -282,7 +304,7 @@ export function stepKilang(c: Crane, dt: number) {
   c.windSet = windAt(kl.clock);
 
   // the hook block stays parked on the ground under the head while the boom is built and raised (rope paid out)
-  if (kl.phase === 'pasang' || kl.phase === 'rakit' || kl.phase === 'naik' || kl.phase === 'matras') {
+  if (kl.phase === 'pasang' || kl.phase === 'rakit' || kl.phase === 'naik' || kl.phase === 'rencana') {
     // (the crew keeps it under the head as the boom comes up, it is not dragged)
     const tip = tipWorld(c);
     c.drum = Math.max(c.drum, c.length + SPEC.headLen + 2 + (tip.y + 1) * c.parts);
@@ -309,13 +331,20 @@ export function stepKilang(c: Crane, dt: number) {
       radio(c, 'Lift supervisor', 'Boom berdiri. Hoist hook block dari tanah (R), lalu mode jalan: crawler pelan di atas matras ke lingkaran LIFT PLAN di utara.');
     }
   } else if (kl.phase === 'jalan') {
-    if (Math.hypot(c.x - KSPOT.x, c.z - KSPOT.z) < 1.5 && Math.abs(c.v) < 0.05) {
+    if (Math.hypot(c.x - spot().x, c.z - spot().z) < 1.5 && Math.abs(c.v) < 0.05) {
       kl.phase = 'angkat';
       kl.lock0 = c.lockouts;
-      radio(c, 'Lift supervisor', `Di titik angkat. Lift plan: ballast superlift ${PLAN_CW.toLocaleString('id-ID')} t (boom lurus di depan). Lalu hook di atas trunnion reaktor: rigger memasang lifting beam.`);
+      radio(c, 'Lift supervisor', `Di titik angkat. Lift plan: ballast superlift ${kl.plan.cw.toLocaleString('id-ID')} t (boom lurus di depan), mulai angkat jam ${fmtH(kl.plan.hour)}. Lalu hook di atas trunnion reaktor: rigger memasang lifting beam.`);
     }
   } else if (kl.phase === 'angkat') {
     kl.maxPct = Math.max(kl.maxPct, Math.min(2, c.pct));
+    if (!kl.liftAt && c.attached >= 0 && (L.up ?? 1) > 0.01) {
+      kl.liftAt = kl.clock;
+      kl.liftCw = c.cw;
+      const late = kl.clock > kl.plan.hour + LIFT_HOURS;
+      if (c.cw !== kl.plan.cw || late || kl.clock < kl.plan.hour - 0.25)
+        radio(c, 'Lift supervisor', `Catatan: menyimpang dari lift plan (${c.cw !== kl.plan.cw ? `ballast ${c.cw.toLocaleString('id-ID')} t, rencana ${kl.plan.cw.toLocaleString('id-ID')} t` : late ? 'terlambat dari jadwal' : 'mulai sebelum jadwal'}).`);
+    }
     // slack: the riggers take the lifting beam off (with the tray still hanging the crane has gone over by then)
     if (L.placed && c.attached >= 0 && c.take < 0.03 && kl.trayH === 0) {
       detachRig(c);
@@ -332,7 +361,7 @@ export function stepKilang(c: Crane, dt: number) {
   // ground under the tracks: sinking where the soil sees more than it allows (the boom lies on its cribbing while the
   // mats go down)
   const g = groundCheck(c);
-  if (g.soil > g.cap && kl.phase !== 'matras' && kl.phase !== 'pasang') {
+  if (g.soil > g.cap && kl.phase !== 'rencana' && kl.phase !== 'pasang') {
     const i = g.i;
     c.sink[i] = Math.min(1.2, c.sink[i] + 0.03 * (g.soil / g.cap - 1) * dt);
     if (!kl.sinkMsg && c.sink[i] > 0.03) {
@@ -459,9 +488,133 @@ export function score(c: Crane) {
   let pts = 1000;
   pts -= coll * 60 + kl.windEvents * 80 + kl.backAlarms * 100 + Math.max(0, kl.maxTail - TAIL_WARN) * 40 + (c.lockouts - kl.lock0) * 15;
   pts -= Math.max(0, kl.maxPct - 0.9) * 600;
+  pts -= kl.plan.faults * 100 + planDeviations().length * 70;
   const L = reactor(c);
   pts -= L.damage * 5;
   pts = Math.max(0, Math.round(pts));
   const stars = pts >= 850 ? 3 : pts >= 600 ? 2 : 1;
   return { pts, stars, coll };
+}
+
+/** What the execution did differently from the signed plan. */
+export function planDeviations() {
+  const d: string[] = [];
+  if (!kl.liftAt) return d;
+  if (kl.liftCw !== kl.plan.cw) d.push(`ballast ${kl.liftCw.toLocaleString('id-ID')} t (rencana ${kl.plan.cw.toLocaleString('id-ID')} t)`);
+  if (kl.liftAt < kl.plan.hour - 0.25) d.push(`mulai angkat ${fmtH(kl.liftAt)}, sebelum jadwal ${fmtH(kl.plan.hour)}`);
+  if (kl.liftAt > kl.plan.hour + LIFT_HOURS) d.push(`mulai angkat ${fmtH(kl.liftAt)}, terlambat dari jadwal ${fmtH(kl.plan.hour)}`);
+  return d;
+}
+
+export interface PlanAt {
+  r: number; // radius (m)
+  cap: number; // rated capacity with the tray hanging (kg)
+  lmin: number; // hook load from which the tray may hang (kg)
+  lmax: number; // most the RCL allows with the tray on its blocks (kg)
+}
+
+/** The crane put (for a moment) at the plan's spot with its ballast, the boom over a point: the RCL rating there and
+ *  the superlift tray's window, from the same stability and chart the crane runs on. */
+function probe(c: Crane, s: (typeof SPOTS)[number], cw: number, px: number, pz: number): PlanAt {
+  const keep = { x: c.x, z: c.z, heading: c.heading, slew: c.slew, angle: c.angle, cw: c.cw, cwTarget: c.cwTarget, cwT: c.cwT, hookKg: c.hookKg, hook: { ...c.hook }, pitch: c.pitch, roll: c.roll };
+  Object.assign(c, { x: s.x, z: s.z, heading: s.heading, cw, cwTarget: cw, cwT: 1, pitch: 0, roll: 0 });
+  c.slew = Math.atan2(px - s.x, pz - s.z) - s.heading;
+  const r = Math.hypot(px - s.x, pz - s.z);
+  let lo = 0.2;
+  let hi = 1.5;
+  for (let i = 0; i < 40; i++) {
+    c.angle = (lo + hi) / 2;
+    if (radius(c) > r) lo = c.angle;
+    else hi = c.angle;
+  }
+  const tip = tipWorld(c);
+  c.hook = { x: tip.x, y: 12, z: tip.z, vx: 0, vy: 0, vz: 0 };
+  const at = (kg: number, hang: number) => {
+    c.hookKg = kg;
+    return stabilityMargin(c, hang);
+  };
+  // first hook load (kg) where test(kg) holds, test turning true once as the load grows
+  const first = (test: (kg: number) => boolean) => {
+    let a = 0;
+    let b = 2e7;
+    for (let i = 0; i < 40; i++) {
+      const m = (a + b) / 2;
+      if (test(m)) b = m;
+      else a = m;
+    }
+    return b;
+  };
+  const tips = (hang: number) => first((kg) => { const m = at(kg, hang); return !m.back && m.ratio < 1; });
+  const out = {
+    r,
+    cap: Math.min(sanyKg(cw, r), 0.8 * tips(1)),
+    lmin: first((kg) => { const m = at(kg, 1); return !m.back || m.ratio >= 1.05; }),
+    lmax: Math.min(sanyKg(0, r), 0.8 * tips(0)),
+  };
+  Object.assign(c, keep);
+  return out;
+}
+
+export interface PlanCheck {
+  label: string;
+  text: string;
+  ok: boolean;
+}
+let memo = { key: '', v: { pick: null as unknown as PlanAt, set: null as unknown as PlanAt } };
+
+/** The plan's figures at the pick (the lying top trunnions) and at the set (the foundation). */
+export function planFigures(c: Crane) {
+  const key = `${kl.plan.spot}/${kl.plan.cw}`;
+  if (memo.key !== key) {
+    const s = spot();
+    const d = c.loads.find((l) => l.def.id === 'reactor')!.def.dest;
+    memo = { key, v: { pick: probe(c, s, kl.plan.cw, PICK.x, PICK.z), set: probe(c, s, kl.plan.cw, d.x, d.z) } };
+  }
+  return memo.v;
+}
+
+/** Hook load of the lift: the reactor, its lifting beam and the hook block. */
+export const liftKg = (c: Crane) => reactor(c).def.kg + blockOf(c).mass;
+
+/** The plan readiness hour: mats, the boom assembly, raising, walking and ballasting. */
+export const readyHour = () => START_HOUR + MATS.find((m) => m.id === kl.plan.mat)!.hours + RAKIT_H + 1.5;
+
+export function planChecks(c: Crane): PlanCheck[] {
+  const p = kl.plan;
+  const mat = MATS.find((m) => m.id === p.mat)!;
+  const { pick, set } = planFigures(c);
+  const kg = liftKg(c);
+  const worst = Math.max(kg / pick.cap, kg / set.cap);
+  const kPa = PEAK_KPA / mat.spread;
+  const trayOk = (a: PlanAt) => a.lmin + 100000 <= a.lmax;
+  let wmax = 0;
+  for (let h = p.hour; h <= p.hour + LIFT_HOURS; h += 0.1) wmax = Math.max(wmax, windAt(h));
+  const ready = readyHour();
+  return [
+    { label: 'Tanah', ok: kPa <= SOIL, text: `±${Math.round(kPa)} kPa di bawah matras (kuat ${SOIL} kPa)` },
+    {
+      label: 'Kapasitas',
+      ok: worst <= PLAN_PCT,
+      text: `R ambil ${t1(pick.r)} m (${Math.round((kg / pick.cap) * 100)}%) · R set ${t1(set.r)} m (${Math.round((kg / set.cap) * 100)}%) · batas ${Math.round(PLAN_PCT * 100)}%`,
+    },
+    {
+      label: 'Tray superlift',
+      ok: trayOk(pick) && trayOk(set),
+      text: trayOk(pick) && trayOk(set)
+        ? `digantung pada beban hook ${t(pick.lmin)}–${t(pick.lmax)} t (ambil) dan ${t(set.lmin)}–${t(set.lmax)} t (set)`
+        : `tidak ada jendela: tray baru aman digantung pada ${t(Math.max(pick.lmin, set.lmin))} t, padahal tanpa tray RCL maks ${t(Math.min(pick.lmax, set.lmax))} t`,
+    },
+    { label: 'Jadwal', ok: p.hour >= ready, text: `persiapan selesai paling cepat ±${fmtH(ready)}` },
+    { label: 'Angin', ok: wmax <= LIFT_LIMIT, text: `prakiraan maks ${t1(wmax)} m/s jam ${fmtH(p.hour)}–${fmtH(p.hour + LIFT_HOURS)} (batas ${t1(LIFT_LIMIT)})` },
+  ];
+}
+const t = (kg: number) => Math.round(kg / 1000).toLocaleString('id-ID');
+
+/** Sign the lift plan: the crew starts on the mats it calls for. Red items are signed at the player's own risk. */
+export function signPlan(c: Crane) {
+  if (kl.phase !== 'rencana') return;
+  const bad = planChecks(c).filter((x) => !x.ok);
+  kl.plan.faults = bad.length;
+  chooseMat(c, kl.plan.mat);
+  if (bad.length) radio(c, 'HSE', `Lift plan ditandatangani dengan ${bad.length} catatan merah (${bad.map((x) => x.label.toLowerCase()).join(', ')}). Risiko tanggung sendiri.`);
 }

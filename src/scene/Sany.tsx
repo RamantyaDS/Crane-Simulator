@@ -46,7 +46,7 @@ const TRAY = { z: SPEC.cwArm, y: 2.2, w: 16, d: 10, hang: 7 };
 const TRAY_DROP = 1.45;
 const trayDrop = () => (KILANG ? (1 - kl.trayH) * TRAY_DROP : 0);
 /** The boom being assembled on the ground: drawn out to here only (refinery mission). */
-const hiddenEarly = () => KILANG && (kl.phase === 'matras' || kl.phase === 'pasang' || kl.phase === 'rakit');
+const hiddenEarly = () => KILANG && (kl.phase === 'rencana' || kl.phase === 'pasang' || kl.phase === 'rakit');
 
 /** Clip the boom's materials beyond a plane (the boom being assembled section by section), or clear it. */
 export function setBoomClip(plane: THREE.Plane | null) {

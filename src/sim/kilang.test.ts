@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { SPEC, setModel } from './spec';
 setModel('sany');
 import { create, radius, resetHook, setCounterweight, startEngine, step, tipWorld, type Crane } from './crane';
-import { KSPOT, LIFT_LIMIT, MATS, PLAN_CW, RAISE_LIMIT, SOIL, applyKilang, chooseMat, groundCheck, initKilang, kl, skipCrew, stepKilang, toggleTray, waitWind, windAt } from './kilang';
+import { LIFT_LIMIT, MATS, RAISE_LIMIT, SOIL, SPOTS, applyKilang, groundCheck, initKilang, kl, planChecks, planDeviations, signPlan, skipCrew, stepKilang, toggleTray, waitWind, windAt } from './kilang';
+
+const PLAN_CW = 2000;
+/** Fill in and sign the lift plan (the good one by default). */
+function plan(c: Crane, mat: (typeof MATS)[number]['id'], over: Partial<typeof kl.plan> = {}) {
+  Object.assign(kl.plan, { mat, spot: 1, cw: PLAN_CW, hour: 14 }, over);
+  signPlan(c);
+}
 
 applyKilang();
 
@@ -51,15 +58,15 @@ function atPad(mat: (typeof MATS)[number]['id'] = 'baja2', cw = PLAN_CW) {
   initKilang(c);
   startEngine(c);
   run(c, 3);
-  chooseMat(c, mat);
+  plan(c, mat);
   skipCrew(c);
   run(c, 0.1);
   skipCrew(c);
   run(c, 0.1);
-  kl.clock = 8;
+  kl.clock = 14;
   c.angle = (72 * Math.PI) / 180;
   run(c, 0.1);
-  Object.assign(c, KSPOT, { slew: 0 });
+  Object.assign(c, SPOTS[1], { slew: 0 });
   run(c, 0.5);
   setCounterweight(c, cw);
   run(c, 30);
@@ -79,7 +86,7 @@ describe('Misi Kilang', () => {
   it('starts with the boom on its cribbing behind the crane, the reactor alone', () => {
     const c = create();
     initKilang(c);
-    expect(kl.phase).toBe('matras');
+    expect(kl.phase).toBe('rencana');
     expect(c.loads.map((l) => l.def.id)).toEqual(['reactor']);
     expect(tipWorld(c).y).toBeLessThan(6);
     expect(tipWorld(c).z).toBeLessThan(c.z - 90);
@@ -87,12 +94,36 @@ describe('Misi Kilang', () => {
     expect(windAt(8)).toBeLessThan(RAISE_LIMIT - 3);
   });
 
+  it('the lift plan: only the right mats, spot, ballast and hour pass every check', () => {
+    const c = create();
+    initKilang(c);
+    const fails = (over: Partial<typeof kl.plan>) => {
+      Object.assign(kl.plan, { mat: 'baja2', spot: 1, cw: PLAN_CW, hour: 14 }, over);
+      return planChecks(c).filter((x) => !x.ok).map((x) => x.label);
+    };
+    expect(fails({})).toEqual([]);
+    expect(fails({ mat: 'baja1' })).toEqual(['Tanah']);
+    expect(fails({ spot: 0 })).toEqual(['Kapasitas']); // the pick at 29 m
+    expect(fails({ spot: 2 })).toEqual(['Kapasitas']); // the set at 28 m
+    expect(fails({ cw: 1500 })).toEqual(['Kapasitas']);
+    expect(fails({ cw: 3000 })).toEqual(['Tray superlift']);
+    expect(fails({ hour: 11 })).toEqual(['Jadwal', 'Angin']);
+    // the crane is left where it was
+    expect(c.x).toBe(0);
+    expect(c.z).toBe(-160);
+    // signed with red items: counted against the score
+    fails({ cw: 3000 });
+    signPlan(c);
+    expect(kl.plan.faults).toBe(1);
+    expect(kl.phase).toBe('pasang');
+  });
+
   it('without mats the soft fill gives way', () => {
     const c = create();
     initKilang(c);
     startEngine(c);
     run(c, 3);
-    chooseMat(c, 'none');
+    plan(c, 'none');
     run(c, 120);
     expect(c.failed).toBe('ground');
   });
@@ -102,7 +133,7 @@ describe('Misi Kilang', () => {
     initKilang(c);
     startEngine(c);
     run(c, 3);
-    chooseMat(c, 'kayu');
+    plan(c, 'kayu');
     skipCrew(c);
     run(c, 0.1);
     skipCrew(c);
@@ -179,6 +210,8 @@ describe('Misi Kilang', () => {
     run(c, 1);
     expect(R.placed).toBe(true);
     expect(kl.phase).toBe('selesai');
+    expect(kl.plan.faults).toBe(0);
+    expect(planDeviations()).toEqual([]);
   });
 
   it('slacking off with the tray still hanging tips the crane over backwards', () => {
