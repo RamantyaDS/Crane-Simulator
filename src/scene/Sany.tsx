@@ -9,7 +9,9 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { hangLen, jibElevation, tipUpper, upperToWorld } from '../sim/crane';
+import { hangLen, jibElevation, tipDir, tipUpper, upperToWorld } from '../sim/crane';
+import { kl } from '../sim/kilang';
+import { KILANG } from '../sim/map';
 import { FLY, SPEC } from '../sim/spec';
 import { cr } from '../store';
 import { Bake } from './Bake';
@@ -40,10 +42,28 @@ const STRUT_R = new THREE.Vector3(0, 15 * Math.sin(1.95), 15 * Math.cos(1.95));
 const STRUT_F = new THREE.Vector3(0, 15 * Math.sin(1.15), 15 * Math.cos(1.15));
 export const mastTop = (s: number) => new THREE.Vector3(s * MAST.topX, SPEC.pin.y + MAST.len * Math.sin(MAST.elev), MAST.z + MAST.len * Math.cos(MAST.elev));
 const TRAY = { z: SPEC.cwArm, y: 2.2, w: 16, d: 10, hang: 7 };
+/** The refinery mission sets the superlift tray down on its blocks (this much lower) unless it hangs free. */
+const TRAY_DROP = 1.45;
+const trayDrop = () => (KILANG ? (1 - kl.trayH) * TRAY_DROP : 0);
+/** The boom being assembled on the ground: drawn out to here only (refinery mission). */
+const hiddenEarly = () => KILANG && (kl.phase === 'matras' || kl.phase === 'pasang' || kl.phase === 'rakit');
+
+/** Clip the boom's materials beyond a plane (the boom being assembled section by section), or clear it. */
+export function setBoomClip(plane: THREE.Plane | null) {
+  for (const m of [RED, LACE, DARK, GREY]) {
+    const want = plane ? [plane] : null;
+    if ((m.clippingPlanes?.length ?? 0) !== (want?.length ?? 0)) {
+      m.clippingPlanes = want;
+      m.needsUpdate = true;
+    }
+  }
+}
 
 // ---------- geometry helpers ----------
 const UP = new THREE.Vector3(0, 1, 0);
 const ROPE_GEO = new THREE.CylinderGeometry(0.055, 0.055, 1, 6);
+const ROPE_UNIT = new THREE.CylinderGeometry(0.08, 0.08, 1, 6);
+const WOOD = new THREE.MeshStandardMaterial({ color: '#6e4f30', roughness: 0.9 });
 function barGeo(a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 6) {
   const g = new THREE.CylinderGeometry(r, r, a.distanceTo(b), seg, 1, true);
   return g.applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(UP, b.clone().sub(a).normalize()), new THREE.Vector3(1, 1, 1)));
@@ -83,11 +103,11 @@ function lattice(len: number, w0: number, w1: number, chord = 0.24, lace = 0.1) 
   return { chords: merged(chords), laces: merged(laces) };
 }
 
-export function Lat({ len, w0, w1 = w0, chord, lace, ...p }: { len: number; w0: number; w1?: number; chord?: number; lace?: number } & JSX.IntrinsicElements['group']) {
+export function Lat({ len, w0, w1 = w0, chord, lace, cm = RED, ...p }: { len: number; w0: number; w1?: number; chord?: number; lace?: number; cm?: THREE.Material } & JSX.IntrinsicElements['group']) {
   const g = useMemo(() => lattice(len, w0, w1, chord, lace), [len, w0, w1, chord, lace]);
   return (
     <group {...p}>
-      <mesh geometry={g.chords} material={RED} castShadow />
+      <mesh geometry={g.chords} material={cm} castShadow />
       <mesh geometry={g.laces} material={LACE} castShadow />
     </group>
   );
@@ -317,14 +337,6 @@ function Superlift() {
       }),
     [],
   );
-  const hangers = useMemo(() => {
-    const out: [THREE.Vector3, THREE.Vector3][] = [];
-    for (const s of TWIN ? [-1, 1] : [-1, 1]) {
-      const top = mastTop(TWIN ? s : 0).add(new THREE.Vector3(0, 1.2, -1));
-      for (const d of [-0.5, -0.25, 0, 0.25, 0.5]) out.push([top.clone().add(new THREE.Vector3(d, 0, 0)), new THREE.Vector3((s * TRAY.w) / 2 - s * 1.0 + d, TRAY.y + TRAY.hang, TRAY.z)]);
-    }
-    return out;
-  }, []);
   return (
     <Bake>
       {masts.map(({ foot, top, q }, i) => (
@@ -339,10 +351,7 @@ function Superlift() {
           <Cyl key={x} r={0.9} l={0.25} axis="x" m={GREY} position={[x, 1.1, 0.4]} seg={20} />
         ))}
       </group>
-      {/* ropes down to the tray */}
-      {hangers.map(([a, b], i) => (
-        <mesh key={i} geometry={barGeo(a, b, 0.08)} material={ROPE} />
-      ))}
+
       {/* mast backstays down to the anchor frame at the rear of the house */}
       {SIDES.flatMap((s) =>
         [-0.4, 0, 0.4].map((d) => (
@@ -363,7 +372,50 @@ function Superlift() {
         ))}
         <Box s={[7.2, 0.8, 0.8]} m={RED} position={[0, 10.4, 0]} />
       </group>
-      {/* the hanging tray: A-frame hanger beam, posts, platform */}
+    </Bake>
+  );
+}
+
+/** Ropes from the mast top down to the tray, and the tray itself (hanging, or set down on its blocks). */
+function Tray() {
+  const hangers = useMemo(() => {
+    const out: [THREE.Vector3, THREE.Vector3][] = [];
+    for (const s of [-1, 1]) {
+      const top = mastTop(TWIN ? s : 0).add(new THREE.Vector3(0, 1.2, -1));
+      for (const d of [-0.5, -0.25, 0, 0.25, 0.5]) out.push([top.clone().add(new THREE.Vector3(d, 0, 0)), new THREE.Vector3((s * TRAY.w) / 2 - s * 1.0 + d, TRAY.y + TRAY.hang, TRAY.z)]);
+    }
+    return out;
+  }, []);
+  const ropes = useRef<THREE.Mesh[]>([]);
+  const tray = useRef<THREE.Group>(null);
+  const last = useRef(-1);
+  const b = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    const dy = trayDrop();
+    if (dy === last.current) return;
+    last.current = dy;
+    tray.current!.position.y = -dy;
+    hangers.forEach(([a, b0], i) => {
+      const m = ropes.current[i];
+      if (!m) return;
+      b.copy(b0).setY(b0.y - dy);
+      m.position.copy(a).add(b).multiplyScalar(0.5);
+      m.scale.set(1, a.distanceTo(b), 1);
+      m.quaternion.setFromUnitVectors(UP, b.clone().sub(a).normalize());
+    });
+  });
+  return (
+    <>
+      {hangers.map((_, i) => (
+        <mesh key={i} ref={(el) => el && (ropes.current[i] = el)} geometry={ROPE_UNIT} material={ROPE} />
+      ))}
+      {KILANG && (
+        // timber blocks the tray sits on
+        <Bake>
+          {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <Box key={`${sx}${sz}`} s={[2.4, TRAY.y - TRAY_DROP - 0.45, 2.4]} m={WOOD} position={[(sx * TRAY.w) / 3, (TRAY.y - TRAY_DROP - 0.45) / 2, TRAY.z + (sz * TRAY.d) / 3]} />))}
+        </Bake>
+      )}
+      <group ref={tray}>
       <group position={[0, 0, TRAY.z]}>
         <RB s={[TRAY.w + 1, 1.2, 1.4]} r={0.1} m={ORA} position={[0, TRAY.y + TRAY.hang, 0]} />
         {[-1, 1].map((s) => (
@@ -375,7 +427,9 @@ function Superlift() {
         ))}
         <RB s={[TRAY.w, 0.9, TRAY.d]} r={0.08} m={ORA} position={[0, TRAY.y, 0]} />
       </group>
-    </Bake>
+      <TrayWeights />
+      </group>
+    </>
   );
 }
 
@@ -462,10 +516,13 @@ function Boom() {
         g.quaternion.setFromUnitVectors(UP, b.clone().sub(a).normalize());
       });
     }
-    // pendants: mast top to the boom head, per side (upper frame)
+    // pendants: mast top to the boom head, per side (upper frame); not yet rigged while the boom is assembled
+    const early = hiddenEarly();
     SIDES.forEach((s, i) => {
       const g = pend.current[i];
       if (!g) return;
+      g.visible = !early;
+      for (const k of [0, 1]) if (leads.current[i * 2 + k]) leads.current[i * 2 + k].visible = !early;
       tmp.a.copy(mastTop(s));
       const hx = s * HEAD_X;
       tmp.b.set(hx, SPEC.pin.y + BOOM * Math.sin(ang) + 2 * Math.cos(ang), SPEC.pin.z + BOOM * Math.cos(ang) - 2 * Math.sin(ang));
@@ -662,6 +719,8 @@ function Hook() {
   useFrame(() => {
     blockWorld(blk);
     const g = ref.current!;
+    const hide = hiddenEarly();
+    g.visible = !hide;
     g.position.copy(blk);
     const yaw = cr.heading + cr.slew;
     g.rotation.y = yaw;
@@ -669,7 +728,7 @@ function Hook() {
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
     const f = falls.current!;
-    f.visible = hangLen(cr) > 0.5;
+    f.visible = hangLen(cr) > 0.5 && !hide;
     for (let i = 0; i < per * SIDES.length; i++) {
       const x = SIDES[Math.floor(i / per)] * HEAD_X;
       const j = i % per;
@@ -721,11 +780,14 @@ export function SanyModel() {
   const prev = useRef({ t: cr.time, h: cr.heading });
   const upper = useRef<THREE.Group>(null);
   useFrame(() => {
-    pose.current!.position.set(cr.x, 0, cr.z);
+    pose.current!.position.set(cr.x, cr.lift, cr.z);
     pose.current!.rotation.y = cr.heading;
-    const t = cr.tipEdge >= 0 ? cr.tip : 0;
-    pose.current!.rotation.x = Math.cos(cr.slew) * t;
-    pose.current!.rotation.z = -Math.sin(cr.slew) * t;
+    // tipping over the edge it leans to (forwards under the boom, or backwards under the superlift), plus any
+    // sinking of the tracks
+    const d = tipDir(cr);
+    const t = d ? cr.tip : 0;
+    pose.current!.rotation.x = (d ? d.z : 0) * t - cr.pitch;
+    pose.current!.rotation.z = -(d ? d.x : 0) * t + cr.roll;
     upper.current!.rotation.y = cr.slew;
     craneObj.upper = upper.current;
     craneObj.carrier = pose.current;
@@ -751,7 +813,7 @@ export function SanyModel() {
             <House />
           </Bake>
           <Superlift />
-          <TrayWeights />
+          <Tray />
           <Boom />
         </group>
       </group>

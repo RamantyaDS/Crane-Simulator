@@ -19,7 +19,7 @@
 // capacity of double boom working condition is 4500t and the single is 2000t"). Two lattice booms side by side joined
 // at the head, a superlift mast and a counterweight tray behind, an equalizer joining two hook blocks. No public load
 // chart: ratings, dimensions, masses and speeds here are estimates from the photos and the class of crane.
-import { CITY } from './map';
+import { CITY, KILANG } from './map';
 
 export type ModelId = 'linkbelt' | 'zoomlion' | 'sany' | 'sany1';
 
@@ -274,6 +274,7 @@ export const MODELS: { id: ModelId; name: string; note: string }[] = [
 
 const START_MODEL: ModelId = (() => {
   if (CITY) return 'zoomlion'; // the Jakarta convoy mission is the Zoomlion's
+  if (KILANG) return 'sany'; // the refinery's critical lift is the double boom's
   try {
     const m = localStorage.getItem('crane-model');
     return m === 'zoomlion' || m === 'sany' || m === 'sany1' ? m : 'linkbelt';

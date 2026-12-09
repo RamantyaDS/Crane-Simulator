@@ -2,7 +2,7 @@
 // escort's radio, a skip for the drive, and the score when the span is done.
 import { CITY_DATA } from '../sim/city';
 import { cv, routeLength, score, skipDrive } from '../sim/convoy';
-import { chooseMap } from '../sim/map';
+import { CITY, KILANG, chooseMap } from '../sim/map';
 import { cr, resetAll, useUI } from '../store';
 
 const STAGE: Record<string, string> = {
@@ -110,17 +110,19 @@ export function CityResult() {
 }
 
 /** Job picker for the intro. */
-export function MapPicker({ city }: { city: boolean }) {
+export function MapPicker() {
+  const job = CITY ? 'kota' : KILANG ? 'kilang' : 'pabrik';
+  const opt = (id: 'pabrik' | 'kota' | 'kilang', title: string, note: string) => (
+    <button className={job === id ? 'on' : ''} onClick={() => job !== id && chooseMap(id)}>
+      <b>{title}</b>
+      <span>{note}</span>
+    </button>
+  );
   return (
     <div className="models">
-      <button className={!city ? 'on' : ''} onClick={() => city && chooseMap(false)}>
-        <b>Proyek pabrik</b>
-        <span>Semua crane · area proyek bebas</span>
-      </button>
-      <button className={city ? 'on' : ''} onClick={() => !city && chooseMap(true)}>
-        <b>Konvoi Jakarta · Flyover Latumenten</b>
-        <span>Zoomlion 4 000 t · jalan asli OSM · dikawal · girder di atas rel KRL</span>
-      </button>
+      {opt('pabrik', 'Proyek pabrik', 'Semua crane · area proyek bebas')}
+      {opt('kota', 'Konvoi Jakarta · Flyover Latumenten', 'Zoomlion 4 000 t · jalan asli OSM · dikawal · girder di atas rel KRL')}
+      {opt('kilang', 'Misi Kilang · reaktor 3 000 t', 'SANY boom ganda · matras · rakit boom · tandem upending · angin · superlift')}
     </div>
   );
 }

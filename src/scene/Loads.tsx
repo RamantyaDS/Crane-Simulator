@@ -10,7 +10,7 @@ import { cr, useUI } from '../store';
 import { Bake } from './Bake';
 import { blockWorld } from './Crane';
 import { Genset } from './genset/Genset';
-import { CITY } from '../sim/map';
+import { CITY, KILANG } from '../sim/map';
 import { cv } from '../sim/convoy';
 import { WORK_SPOT } from '../sim/city';
 import { Box, Cyl, M, useCanvasTexture } from './parts';
@@ -543,7 +543,7 @@ function OneLoadWithTail({ L }: { L: LoadState }) {
   return (
     <>
       <OneLoad L={L} />
-      {L.def.upend && <Tailing L={L} />}
+      {L.def.upend && !KILANG && <Tailing L={L} />}
     </>
   );
 }

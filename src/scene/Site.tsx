@@ -10,6 +10,7 @@ import { SPEC } from '../sim/spec';
 import { Bake } from './Bake';
 import { bladeSection } from './Loads';
 import { Lat } from './Sany';
+import { KILANG } from '../sim/map';
 import { Box, Cyl, M, useCanvasTexture } from './parts';
 import { SITE_TREES } from './siteTrees';
 import { LeafTrees } from './treeKit';
@@ -360,7 +361,7 @@ function Refinery() {
         );
       })}
       <JibStand />
-      <group position={[SANY_SPOT.x, 0.05, SANY_SPOT.z]}>
+      <group position={[SANY_SPOT.x, 0.05, SANY_SPOT.z]} visible={!KILANG}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} material={ring}>
           <ringGeometry args={[1.2, 1.5, 32]} />
         </mesh>

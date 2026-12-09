@@ -20,7 +20,15 @@ import { BLOCKS, FLY, SPEC, maxParts, maxTorque, type BlockId } from './spec';
 const G = 9.81;
 
 /** Extra rules a mission adds (the city: counterweight only from the escort trucks, on the outriggers). */
-export const RULES: { counterweight?: (c: Crane, t: number) => string | null; assist?: boolean; rig?: () => string | null } = {};
+export const RULES: {
+  counterweight?: (c: Crane, t: number) => string | null;
+  assist?: boolean;
+  rig?: () => string | null;
+  /** The refinery: the superlift tray rests on the ground (0, carries nothing) or hangs free (1, all of it acts). */
+  tray?: () => number;
+  /** A mission holds a function back (wind over the limit): the message, or null. */
+  block?: (c: Crane, what: 'luffUp' | 'hoistUp' | 'swing') => string | null;
+} = {};
 export type EngineState = 'off' | 'starting' | 'running' | 'stopping';
 export type SteerMode = 'front' | 'rear' | 'all' | 'crab';
 export type Dir = 'F' | 'N' | 'R';
@@ -133,7 +141,7 @@ export interface Crane {
   tipEdge: number;
   tip: number;
   tipV: number;
-  failed: '' | 'tipped' | 'boom' | 'line' | 'excavation' | 'sling' | 'krl';
+  failed: '' | 'tipped' | 'boom' | 'line' | 'excavation' | 'sling' | 'krl' | 'ground' | 'tail' | 'wind';
   boomBend: number; // collapse animation 0..1
   // record
   maxPct: number;
@@ -575,11 +583,12 @@ const flow = (c: Crane) => (c.engine === 'running' ? clamp(0.3 + (0.7 * (c.rpm -
 
 function outriggers(c: Crane, dt: number) {
   if (SPEC.crawler) {
-    // on its crawlers: always standing, level on the compacted ground
+    // on its crawlers: level on compacted ground; sinking track ends (soft ground) tilt it
     c.onTyres = false;
-    c.lift = 0;
-    c.pitch = 0;
-    c.roll = 0;
+    const [fl, fr, rl, rr] = c.sink;
+    c.lift = -(fl + fr + rl + rr) / 4;
+    c.roll = Math.atan((fr + rr - fl - rl) / 2 / (2 * SPEC.outrigger.full.x));
+    c.pitch = Math.atan((rl + rr - fl - fr) / 2 / (2 * SPEC.outrigger.full.z));
     c.beam = SPEC.outrigger.full.x;
     return;
   }
@@ -791,7 +800,7 @@ function assist(c: Crane, dt: number) {
       }
       if (c.time - assistAt > 6) {
         assistAt = c.time;
-        say(c, 'Rigger menuntun girder ke posisinya dengan tag line: turunkan pelan (F).');
+        say(c, `Rigger menuntun ${L.def.look === 'girder' ? 'girder' : 'beban'} ke posisinya dengan tag line: turunkan pelan (F).`);
       }
     }
   }
@@ -833,6 +842,13 @@ function nameOf(id = '') {
 }
 
 /** Functions that would make the load moment bigger are locked out by the RCL. */
+/** A mission rule holding a function back (says why once). */
+function heldBack(c: Crane, what: 'luffUp' | 'hoistUp' | 'swing') {
+  const m = RULES.block?.(c, what);
+  if (m && !c.msg) say(c, m);
+  return !!m;
+}
+
 function locked(c: Crane, what: 'down' | 'out' | 'up' | 'swing') {
   if (c.bypass || c.failed) return false;
   if (what === 'swing') return false;
@@ -889,7 +905,9 @@ function upper(c: Crane, dt: number) {
   }
 
   // swing: lever sets the speed (1.5 rpm), hydraulic acceleration, brake pedal, park brake and lock pin
-  const wantV = on && !c.swingLock && !c.swingPark ? c.swingLever * SPEC.swingRate * f : 0;
+  let swl = c.swingLever;
+  if (swl && heldBack(c, 'swing')) swl = 0;
+  const wantV = on && !c.swingLock && !c.swingPark ? swl * SPEC.swingRate * f : 0;
   const acc = c.swingBrake > 0.05 ? 0.25 * c.swingBrake : SPEC.swingAccel;
   c.slewV += Math.sign(wantV - c.slewV) * Math.min(Math.abs(wantV - c.slewV), acc * dt);
   if (c.swingLock || c.swingPark) c.slewV = 0;
@@ -898,6 +916,7 @@ function upper(c: Crane, dt: number) {
   // luffing: −2.5° … 80°; boom down is locked out by the RCL
   let lv = on ? c.luffLever : 0;
   if (lv < 0 && locked(c, 'down')) lv = 0;
+  if (lv > 0 && heldBack(c, 'luffUp')) lv = 0;
   c.angle = clamp(c.angle + lv * SPEC.luffRate * f * dt, SPEC.angleMin, SPEC.angleMax);
 
   // telescope: pin & latch, no telescoping with a real load on the hook; out is locked out by the RCL
@@ -938,6 +957,8 @@ function upper(c: Crane, dt: number) {
 }
 
 let liftAt = -9;
+/** Hook travel over which a resting load's weight comes onto the rope (heavy loads: the reeving stretches more). */
+const stretchBand = (d: LoadDef) => 0.15 + (0.3 * Math.max(0, d.kg - 500000)) / 1e6;
 
 function hookAndLoad(c: Crane, dt: number) {
   const on = c.engine === 'running' && !c.failed;
@@ -965,7 +986,7 @@ function hookAndLoad(c: Crane, dt: number) {
   let hv = on ? c.hoistLever : 0;
   const hang = hangLen(c);
   c.twoBlock = hang < 1.1 && !c.bypass;
-  if (hv > 0 && (c.twoBlock || locked(c, 'up'))) hv = 0;
+  if (hv > 0 && (c.twoBlock || locked(c, 'up') || heldBack(c, 'hoistUp'))) hv = 0;
   const pull = SPEC.linePull * parts * 0.92;
   if (hv > 0 && c.tension > pull) {
     hv = 0;
@@ -1073,7 +1094,7 @@ function hookAndLoad(c: Crane, dt: number) {
     const reach = hangLen(c) + 0.6 + c.rigPlan.height; // head to the lifting point with everything taut
     const dist = Math.hypot(tip.x - lp.x, tip.y - lp.y, tip.z - lp.z);
     const stretch = reach - dist; // < 0: taut and pulling
-    const wantTake = L.def.bolt && L.placed ? 0 : clamp(-stretch / 0.15, 0, 1.2); // a bolted blade hangs on the hub
+    const wantTake = L.def.bolt && L.placed ? 0 : clamp(-stretch / stretchBand(L.def), 0, 1.2); // a bolted blade hangs on the hub
     c.take += (wantTake - c.take) * Math.min(1, dt * 6);
     if (c.take > 1.0) {
       // lift-off: the load starts hanging where it is, swinging if the hook was not right over it
@@ -1128,6 +1149,12 @@ function hookAndLoad(c: Crane, dt: number) {
         say(c, 'Beban mendarat terlalu keras!');
       }
       settle(c, L);
+      // the rope is still stretched by what it carries: it unloads as the operator pays out, not at once
+      if (c.rigPlan && L.state === 'rest') {
+        const lp = liftPoint(L, c.rigPlan);
+        const dist = Math.hypot(tip.x - lp.x, tip.y - lp.y, tip.z - lp.z);
+        c.drum = ropeAlong(c) + Math.max(0.3, dist - 0.6 - c.rigPlan.height - c.take * stretchBand(L.def)) * parts;
+      }
     } else if (L.def.bolt) tryBolt(c, L);
   }
   turnRotor(c, dt);
@@ -1137,14 +1164,18 @@ function hookAndLoad(c: Crane, dt: number) {
 /** The hook holds the top trunnions; as it rises the vessel stands up about its foot, which a tailing trolley carries
  *  in towards the crane (and lowers to the ground) so the top stays under the hook. Main crane's share of the weight
  *  grows from a half (lying) to all of it (standing). */
+const PRETENSION = 0.5;
 function upending(c: Crane, L: LoadState, tip: { x: number; y: number; z: number }, ropeLen: number, blkKg: number, rigKg: number) {
   const p = c.rigPlan!;
   const lug = p.centre[1];
   const y0 = L.def.start.y;
   const hookY = tip.y - ropeLen;
-  const s = clamp((hookY - p.height - y0) / (lug - y0 + 0.3), 0, 1);
+  const rise = hookY - p.height - y0;
+  const s = clamp(rise / (lug - y0 + 0.3), 0, 1);
   const th = Math.asin(s);
   const h = c.hook;
+  // the slings stretch and take up the weight over the last half metre before the top starts to rise
+  const pre = clamp((rise + PRETENSION) / PRETENSION, 0, 1);
   if (s > 0) {
     L.up = th / (Math.PI / 2);
     L.x = tip.x - Math.sin(L.yaw) * lug * Math.cos(th);
@@ -1156,7 +1187,7 @@ function upending(c: Crane, L: LoadState, tip: { x: number; y: number; z: number
     // slack: the hook hangs over the lying top
     const top = vesselTop(L, lug);
     Object.assign(h, { x: tip.x, y: Math.max(hookY, top.y + p.height), z: tip.z, vx: 0, vy: 0, vz: 0 });
-    c.take = 0;
+    c.take = 0.5 * pre;
   }
   c.tension = G * (blkKg + rigKg + c.take * L.def.kg);
   if (s >= 0.999) {
@@ -1165,6 +1196,10 @@ function upending(c: Crane, L: LoadState, tip: { x: number; y: number; z: number
     L.z = tip.z;
     L.y = 0.3;
     c.take = 0.6;
+    // the rope stays stretched for that share (it does not go slack the moment the vessel stands)
+    const lp = liftPoint(L, p);
+    const dist = Math.hypot(tip.x - lp.x, tip.y - lp.y, tip.z - lp.z);
+    c.drum = ropeAlong(c) + Math.max(0.3, dist - 0.6 - p.height - c.take * stretchBand(L.def)) * partsOf(c);
     c.events.push('upended');
     say(c, `${L.def.name} sudah tegak di tailing trolley. Hoist naik pelan untuk mengangkat penuh, lalu swing ke pondasi.`);
   }
@@ -1310,7 +1345,7 @@ function settle(c: Crane, L: LoadState) {
 function rcl(c: Crane) {
   const support: Support = c.onTyres ? 'tires' : c.beam > SPEC.outrigger.full.x - 0.05 ? 'full' : c.beam > SPEC.outrigger.mid.x - 0.05 ? 'mid' : 'retracted';
   const r = radius(c);
-  const chart = rated({ cw: c.cw, support, length: c.length, radius: r, fly: c.fly, offset: c.flyOffset, slew: c.slew, creep: Math.abs(c.v) > 0.05 });
+  const chart = rated({ cw: RULES.tray ? c.cw * RULES.tray() : c.cw, support, length: c.length, radius: r, fly: c.fly, offset: c.flyOffset, slew: c.slew, creep: Math.abs(c.v) > 0.05 });
   // the rope reeving and the block also limit the rating
   const blk = blockOf(c);
   const ropeKg = SPEC.ropeLimit * partsOf(c);
@@ -1357,6 +1392,8 @@ export function supports(c: Crane): [number, number][] {
   ];
 }
 
+let trayOverride: number | undefined;
+
 /** Masses (kg) and their positions in the carrier frame, with the hanging load where it really is. */
 function masses(c: Crane) {
   const m: { kg: number; x: number; y: number; z: number }[] = [];
@@ -1374,7 +1411,9 @@ function masses(c: Crane) {
     // superlift tray: hangs from the mast and carries what the boom and the hook ask for, up to what is on it (the
     // rest of it stands on the ground), so the empty crane does not tip backwards
     const need = (c.hookKg * Math.max(0, t.z) + bm * 1000 * (SPEC.pin.z + 0.42 * (t.z - SPEC.pin.z))) * 0.9;
-    up(clamp(need / -SPEC.cwArm, 0, cwShare * 1000), 0, 1.5, SPEC.cwArm);
+    const hang = trayOverride ?? RULES.tray?.();
+    if (hang !== undefined) up(cwShare * 1000 * hang, 0, 1.5, SPEC.cwArm);
+    else up(clamp(need / -SPEC.cwArm, 0, cwShare * 1000), 0, 1.5, SPEC.cwArm);
   } else up(cwShare * 1000, 0, 2.6, SPEC.cwArm);
   if (c.fly > 0 && SPEC.model === 'zoomlion') {
     // boom at its own centre, the wind boom at its middle (half of it on the ground while its tip rests there)
@@ -1518,6 +1557,50 @@ function stability(c: Crane, dt: number) {
     }
   }
   if (c.failed === 'boom') c.boomBend = Math.min(1, c.boomBend + dt * 0.7);
+}
+
+/** Outward normals of the support polygon's edges (carrier frame), in the order stability() numbers them. */
+function edgeNormals(S: [number, number][]) {
+  return S.map(([x0, z0], i) => {
+    const [x1, z1] = S[(i + 1) % S.length];
+    const l = Math.hypot(x1 - x0, z1 - z0);
+    let nx = (z1 - z0) / l;
+    let nz = -(x1 - x0) / l;
+    if (nx * -x0 + nz * -z0 > 0) {
+      nx = -nx;
+      nz = -nz;
+    }
+    return { nx, nz, x0, z0 };
+  });
+}
+
+/** Stability now: restoring over overturning moment about the worst edge (below 1 it tips) and whether that edge is
+ *  behind the boom. trayHang: as if the superlift tray hung that much (the refinery's tray rule). */
+export function stabilityMargin(c: Crane, trayHang?: number) {
+  trayOverride = trayHang;
+  const M = masses(c);
+  trayOverride = undefined;
+  const boom = upperToCarrier(c, 0, 1);
+  let out = { ratio: Infinity, back: false };
+  for (const e of edgeNormals(supports(c))) {
+    let over = 0;
+    let rest = 0;
+    for (const p of M) {
+      const o = (p.x - e.x0) * e.nx + (p.z - e.z0) * e.nz;
+      if (o > 0) over += p.kg * o;
+      else rest -= p.kg * o;
+    }
+    const ratio = over > 0 ? rest / over : Infinity;
+    if (ratio < out.ratio) out = { ratio, back: e.nx * boom.x + e.nz * boom.z < 0 };
+  }
+  return out;
+}
+
+/** Which way the crane leans while tipping (carrier frame unit vector), or null standing. */
+export function tipDir(c: Crane) {
+  if (c.tipEdge < 0) return null;
+  const e = edgeNormals(supports(c))[c.tipEdge];
+  return e ? { x: e.nx, z: e.nz } : null;
 }
 
 /** Closest distance from a point to the conductors. */

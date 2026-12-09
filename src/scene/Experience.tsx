@@ -15,7 +15,8 @@ import { CraneLights } from './Lights';
 import { Loads } from './Loads';
 import { Site } from './Site';
 import { City } from './city/City';
-import { CITY } from '../sim/map';
+import { CITY, KILANG } from '../sim/map';
+import { KilangSet } from './Kilang';
 import { SanyModel } from './Sany';
 import { ZoomlionModel } from './Zoomlion';
 
@@ -23,7 +24,7 @@ const BIG = SPEC.bigView; // the 4 000 t cranes work up to 200 m: wider camera, 
 
 /** Camera look offsets, changed by mouse drags, the wheel and the gamepad's D-pad. */
 // in the city the houses stand close to the road: start nearer and higher, behind the crane
-const look = CITY ? { yaw: 0.2, pitch: 0.62, dist: 48, cabYaw: 0, cabPitch: -0.05 } : { yaw: 0.6, pitch: 0.42, dist: BIG ? 75 : 32, cabYaw: 0, cabPitch: -0.05 };
+const look = CITY ? { yaw: 0.2, pitch: 0.62, dist: 48, cabYaw: 0, cabPitch: -0.05 } : KILANG ? { yaw: 2.3, pitch: 0.38, dist: 110, cabYaw: 0, cabPitch: -0.05 } : { yaw: 0.6, pitch: 0.42, dist: BIG ? 75 : 32, cabYaw: 0, cabPitch: -0.05 };
 if (import.meta.env.DEV) (globalThis as unknown as { look: typeof look }).look = look;
 
 function Driver() {
@@ -198,6 +199,7 @@ export function ZoneContent({ drive = true }: { drive?: boolean }) {
   return (
     <>
       {CITY ? <City /> : <Site />}
+      {KILANG && <KilangSet />}
       <Loads />
       {SPEC.crawler ? <SanyModel /> : BIG ? <ZoomlionModel /> : <CraneModel />}
       <CraneLights />

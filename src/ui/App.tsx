@@ -8,8 +8,9 @@ import { plan } from '../sim/rigging';
 import { RIGGING } from '../sim/site';
 import { BLOCKS, FLY, MODELS, SPEC, chooseModel, maxParts } from '../sim/spec';
 import { ensureAudio, setSound, soundOn, soundStatus } from '../sound';
-import { CITY } from '../sim/map';
+import { CITY, KILANG } from '../sim/map';
 import { CityMission, CityResult, MapPicker, cityRouteText } from './CityMission';
+import { KilangMission, KilangResult } from './KilangMission';
 import { cr, resetAll, useUI, type CamMode } from '../store';
 
 const CAM_LABEL: Record<CamMode, string> = { orbit: 'Orbit', cab: 'Kabin', hook: 'Kamera hook', rigger: 'Rigger', top: 'Atas' };
@@ -720,7 +721,7 @@ function Touch() {
 function Result() {
   useUI((s) => s.tick);
   if (!cr.failed) return null;
-  const what = { tipped: 'Crane terguling', boom: 'Boom patah', line: 'Sengatan listrik 20 kV', excavation: 'Crane masuk galian', sling: 'Rigging gagal, beban jatuh', krl: 'Tertabrak KRL', '': '' }[cr.failed];
+  const what = { tipped: 'Crane terguling', boom: 'Boom patah', line: 'Sengatan listrik 20 kV', excavation: 'Crane masuk galian', sling: 'Rigging gagal, beban jatuh', krl: 'Tertabrak KRL', ground: 'Crawler amblas, crane miring', tail: 'Tailing crane gagal menahan kaki reaktor', wind: 'Angin melebihi batas, beban lepas kendali', '': '' }[cr.failed];
   return (
     <div className="result" role="alertdialog">
       <h2>⚠ {what}</h2>
@@ -757,19 +758,20 @@ export function Hud() {
         <div>
           <h1>{SPEC.name}</h1>
           <p>
-            Simulator {SANY ? `crawler crane ${SPEC.twin ? '4 500' : '2 000'} t` : ZL ? 'all-terrain crane 4 000 t' : 'rough terrain crane 145 t'} · {CITY ? 'konvoi Jakarta, flyover Latumenten' : SANY ? 'proyek kilang' : 'proyek pabrik'} · {mode === 'drive' ? 'mode jalan' : 'mode crane'}
+            Simulator {SANY ? `crawler crane ${SPEC.twin ? '4 500' : '2 000'} t` : ZL ? 'all-terrain crane 4 000 t' : 'rough terrain crane 145 t'} · {CITY ? 'konvoi Jakarta, flyover Latumenten' : KILANG ? 'Misi Kilang, reaktor 3 000 t' : SANY ? 'proyek kilang' : 'proyek pabrik'} · {mode === 'drive' ? 'mode jalan' : 'mode crane'}
           </p>
         </div>
       </header>
       <Panel />
       <Rcl />
-      {CITY ? <CityMission /> : <Mission />}
+      {CITY ? <CityMission /> : KILANG ? <KilangMission /> : <Mission />}
       <ChartView />
       <Toast />
       <Help />
       <Touch />
       <Result />
       {CITY && <CityResult />}
+      {KILANG && <KilangResult />}
     </>
   );
 }
@@ -779,14 +781,20 @@ function Intro() {
     <div className="intro">
       <div>
         <h1>Simulator Crane Traknus</h1>
-        <MapPicker city={CITY} />
-        {!CITY && <ModelPicker />}
+        <MapPicker />
+        {!CITY && !KILANG && <ModelPicker />}
         {CITY ? (
           <p>
             Zoomlion ZAT40000H dikawal Patwal dan mobil pilot lewat jalan asli Jakarta Barat (data OpenStreetMap): {cityRouteText()}, ±3,3 km sampai flyover
             Latumenten di perlintasan rel Grogol. Di lokasi: outrigger penuh, counterweight dari truk pengawal, lalu pasang empat girder PCU 30 m di atas rel KRL
             Duri–Tangerang di sela jadwal kereta. Berat girder dan tinggi pier PERKIRAAN. Catatan: aslinya pemasangan girder dikerjakan malam hari, dan crane
             sebesar ini tidak akan dipakai untuk girder flyover dalam kota.
+          </p>
+        ) : KILANG ? (
+          <p>
+            Satu hari critical lift di plot kilang: SANY SCC45000A boom ganda harus memberdirikan reaktor hydrocracker R-101 3 000 t dan menaruhnya di pondasi.
+            Mulai dari nol: tanah urug yang lemah, boom yang masih berupa seksi lattice, angin laut yang naik menjelang siang, dan crane tailing yang memegang kaki
+            reaktor. Tanah, matras, angin, dan kapasitas di sini PERKIRAAN untuk permainan.
           </p>
         ) : SANY ? (
           <p>
@@ -810,6 +818,12 @@ function Intro() {
             <li>Setir sendiri ikuti mobil pilot, maksimal 25 km/jam. Jaga jarak, jangan masuk busway. Di tikungan pakai setir semua roda (3).</li>
             <li>Berhenti di kotak LIFT PLAN dekat rel. Pasang outrigger penuh, lalu counterweight dari truk pengawal.</li>
             <li>Angkat empat girder dari trailer di Jl. Dr. Makaliwe I ke bentang rel. Saat KRL lewat, tidak boleh ada yang menggantung rendah di atas rel.</li>
+          </ol>
+        ) : KILANG ? (
+          <ol>
+            <li>Pilih matras yang cukup untuk tekanan track saat angkat penuh. Kru merakit boom, lalu kamu menaikkannya (angin di bawah 9 m/s).</li>
+            <li>Jalan di atas matras ke titik LIFT PLAN, muat ballast superlift 2 000 t, pasang lifting beam.</li>
+            <li>Tandem upending dengan crane tailing: tray superlift digantung (K) saat sling tegang, hoist pelan menjelang tegak (C presisi). Set di pondasi, turunkan tray SEBELUM beban lepas.</li>
           </ol>
         ) : (
         <ol>

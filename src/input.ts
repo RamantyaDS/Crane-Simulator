@@ -4,6 +4,11 @@ import { lockBoom, setDir, startEngine, stopEngine, toggleHookStow, toggleSwingL
 import { EMBED } from './embed';
 import { ensureAudio } from './sound';
 import { cr, toast, useUI, type CamMode } from './store';
+import { kl, toggleTray } from './sim/kilang';
+import { KILANG } from './sim/map';
+
+/** Precision mode (C): the crane levers at a quarter, for the last part of an upending or a landing. */
+export const prefs = { precise: false };
 
 const held = new Set<string>();
 /** Touch joysticks and pedals write here (phone layout). */
@@ -31,6 +36,7 @@ export const KEYS_CRANE: [string, string][] = [
   ['] / [', 'Telescope otomatis ke pin berikutnya keluar / masuk'],
   ['Z / X', 'Tag line: putar beban'],
   ['Shift', 'Hoist kecepatan tinggi (tahan)'],
+  ['C', 'Mode presisi: tuas crane seperempat kecepatan (upending, mendaratkan beban)'],
   ['T / G', 'Gas tangan naik / turun'],
 ];
 export const KEYS_COMMON: [string, string][] = [
@@ -88,6 +94,10 @@ function onKey(e: KeyboardEvent) {
   else if (k === 'b') horn = true;
   else if (k === 'v') nextCam();
   else if (k === 'g') toggleHookStow(cr);
+  else if (k === 'c') {
+    prefs.precise = !prefs.precise;
+    toast(prefs.precise ? 'Mode presisi ON: tuas crane ¼ kecepatan.' : 'Mode presisi OFF.', 2500);
+  } else if (KILANG && k === 'k' && kl.phase === 'angkat') toggleTray(cr);
   else if (drive && ['r', 'f', 'z', 'x', 'l'].includes(k)) toast('Masih di mode jalan: tekan Tab untuk mode crane. Di mode crane W/S = boom naik/turun, A/D swing, E/Q telescope, R/F hoist.');
   else if (drive) {
     if (k === 'q') setDir(cr, 'F');
@@ -149,10 +159,11 @@ export function applyHeld(dt: number) {
     const tl = gp ? -ax(1) : touch.ly ? -touch.ly : key('e', 'q');
     const lf = gp ? -ax(3) : touch.ry ? -touch.ry : key('w', 's');
     const ho = gp ? val(7) - val(6) : touch.rx ? touch.rx : key('r', 'f');
-    cr.swingLever = gp || touch.lx ? sw : ease(cr.swingLever, sw, dt, 1.5);
+    cr.swingLever = gp || touch.lx ? sw * (prefs.precise ? 0.25 : 1) : ease(cr.swingLever, sw * (prefs.precise ? 0.25 : 1), dt, 1.5);
     cr.teleLever = tl;
-    cr.luffLever = gp || touch.ry ? lf : ease(cr.luffLever, lf, dt, 2);
-    cr.hoistLever = gp || touch.rx ? ho : ease(cr.hoistLever, ho, dt, 2.5);
+    cr.luffLever = gp || touch.ry ? lf * (prefs.precise ? 0.25 : 1) : ease(cr.luffLever, lf * (prefs.precise ? 0.25 : 1), dt, 2);
+    const fine = prefs.precise ? 0.25 : 1;
+    cr.hoistLever = gp || touch.rx ? ho * fine : ease(cr.hoistLever, ho * fine, dt, 2.5);
     cr.tagLever = (btn(4) ? 1 : 0) - (btn(5) ? 1 : 0) || key('z', 'x');
     cr.swingBrake = held.has(' ') || btn(2) ? 1 : 0;
     cr.highSpeed = held.has('shift');

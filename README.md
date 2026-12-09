@@ -38,12 +38,25 @@ Buka dengan `?misi=kota` atau pilih di layar pembuka: https://ramantyads.github.
   - Panjang bentang, berat girder (±64 t), dan tinggi pier adalah PERKIRAAN.
   - Kapasitas memakai chart perkiraan Zoomlion yang sama dengan proyek pabrik.
 
+## Misi Kilang · reaktor 3 000 t
+Buka dengan `?misi=kilang` atau pilih di layar pembuka: https://ramantyads.github.io/Crane-Simulator/?misi=kilang
+
+SANY SCC45000A boom ganda menjalani satu hari *critical lift* penuh di plot kilang: memberdirikan reaktor hydrocracker R-101 3 000 t lalu menaruhnya di pondasi.
+
+- **Matras**: tanah urug hanya kuat 300 kPa. Pilih tanpa matras, kayu 1 lapis, baja 1 lapis, atau baja 2 lapis bersilang. Panel menunjukkan tekanan yang diterima tanah. Saat angkat penuh ujung track menekan ±1 600 kPa. Matras yang kurang membuat crawler amblas, crane miring lebih dari 2,5%, lalu pekerjaan dihentikan.
+- **Rakit boom**: kru merakit boom ganda 96 m seksi demi seksi di atas cribbing (bisa dilewati, jam ikut maju). Lalu pemain menaikkan boom dari rebah ke 70°. Boom tidak boleh dinaikkan saat angin di atas 9 m/s.
+- **Jam dan angin**: misi mulai jam 07.00. Prakiraan angin menunjukkan angin laut naik di atas batas lift plan (9,8 m/s) sekitar jam 10.30–14.00. Ada tombol "Tunggu angin reda". Angin di atas 12,3 m/s saat reaktor menggantung berarti beban lepas kendali.
+- **Superlift**: muat ballast tray sesuai lift plan (2 000 t). Tray duduk di blok dan baru memberi kapasitas penuh setelah digantung (K). Tray hanya bisa digantung setelah sling menegang (±1 500 t di hook). Ballast 3 000 t terlalu berat: tray tidak akan bisa digantung sebelum RCL membatasi beban.
+- **Tandem upending**: crane tailing 2 000 t (AI, kecepatan terbatas) memegang kaki reaktor. Menjelang tegak kaki bergerak makin cepat, jadi hoist harus pelan (C = mode presisi, tuas ¼). Tali tailing lebih dari 3° memicu peringatan, dan lebih dari 7° berarti gagal. Setelah tegak, tunggu tailing frame dilepas sebelum mengangkat penuh.
+- **Set di pondasi**: sling dikendurkan sampai beban hook ±2 000 t, lalu tray diturunkan ke blok, baru sling dilepas. Kalau beban habis dengan tray masih menggantung, crane terjungkal ke belakang (ada alarm stabilitas mundur).
+- **Catatan realisme**: daya dukung tanah, matras, prakiraan angin, crane tailing, dan kapasitas semuanya PERKIRAAN untuk permainan. SANY tidak menerbitkan load chart model ini.
+
 ## Kontrol
 - **Mode crane**: A/D swing, W/S boom, E/Q telescope, R/F hoist (Shift = cepat), Spasi rem swing, L swing lock, Z/X tag line.
 - **Mode jalan**: W/S gas/rem, A/D setir, Q/E maju/mundur, 1–4 mode setir, H gigi, P rem parkir.
 - **Umum**: Tab ganti mode, I mesin, V kamera, mouse untuk memutar dan zoom kamera.
 - **Gamepad**: dua stik seperti kabin crane. **HP**: dua joystick virtual.
-- **Umum (lanjutan)**: G kunci / lepas hook (lashing di kepala boom).
+- **Umum (lanjutan)**: G kunci / lepas hook (lashing di kepala boom), C mode presisi (tuas crane ¼), K tray superlift (Misi Kilang).
 - **Grafis**: mode ringan secara default (resolusi 1×, tanpa ambient occlusion, model tetap detail). Mode penuh ada di tab Tampilan.
 
 ## Sumber

@@ -950,3 +950,90 @@ button.on {
   font-size: 0.8em;
   opacity: 0.75;
 }
+
+/* Misi Kilang: wind forecast bars, mat choice, buttons in a row */
+.forecast {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 38px;
+  margin: 8px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.forecast i {
+  flex: 1;
+  background: rgba(120, 170, 230, 0.55);
+  border-radius: 2px 2px 0 0;
+}
+.forecast i.bad {
+  background: rgba(255, 90, 74, 0.7);
+}
+.forecast i.now {
+  outline: 2px solid var(--accent);
+}
+.forecast b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed #ff5a4a;
+}
+.forecast span {
+  position: absolute;
+  bottom: -14px;
+  font-size: 10px;
+  color: var(--dim);
+}
+.forecast span:nth-of-type(1) {
+  left: 0;
+}
+.forecast span:nth-of-type(2) {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.forecast span:nth-of-type(3) {
+  right: 0;
+}
+.mission .mstats .warn {
+  color: var(--accent);
+}
+.kilang .mstats + .mstats {
+  margin-top: 4px;
+}
+.matpick {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.matpick button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  cursor: pointer;
+}
+.matpick button:hover {
+  border-color: var(--accent);
+}
+.matpick button span {
+  font-size: 11px;
+  color: var(--dim);
+}
+.mbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mbtns .skip {
+  flex: 1 1 40%;
+}
+.mission .skip.on {
+  color: var(--accent);
+  border-color: var(--accent);
+}
