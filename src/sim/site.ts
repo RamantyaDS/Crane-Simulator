@@ -65,6 +65,34 @@ export const OBSTACLES: Obb[] = [
   box('tower', TOWER.x, TOWER.z, TOWER.rBase * 2, TOWER.rBase * 2, 0, TOWER.h - 0.1),
 ];
 
+/** Site dressing round the edges of the yard (clear of the work, the laydown and the 20 kV line): containers, the
+ *  material yard, toilets, light towers, flags and the K3 board. Each is solid for the crane. */
+export type DressKind = 'container' | 'container2' | 'rebar' | 'pipes' | 'pallets' | 'toilet' | 'lighttower' | 'flag' | 'board' | 'pickup' | 'bins';
+export const DRESS: { k: DressKind; x: number; z: number; yaw: number; w: number; d: number; h: number }[] = [
+  { k: 'container', x: 44, z: 52, yaw: 0, w: 6.1, d: 2.44, h: 2.6 },
+  { k: 'container2', x: 44, z: 52, yaw: 0, w: 6.1, d: 2.44, h: 5.2 },
+  { k: 'container', x: 44, z: 55.2, yaw: 0, w: 6.1, d: 2.44, h: 2.6 },
+  { k: 'container', x: 52, z: 53.5, yaw: Math.PI / 2, w: 6.1, d: 2.44, h: 2.6 },
+  { k: 'pickup', x: 32, z: 54, yaw: Math.PI / 2, w: 5.3, d: 1.9, h: 1.9 },
+  { k: 'pickup', x: 28, z: 54, yaw: Math.PI / 2, w: 5.3, d: 1.9, h: 1.9 },
+  { k: 'rebar', x: 50, z: -8, yaw: 0, w: 12, d: 2.2, h: 0.9 },
+  { k: 'rebar', x: 50, z: -4.5, yaw: 0, w: 12, d: 2.2, h: 0.9 },
+  { k: 'pipes', x: 50, z: 1, yaw: 0, w: 9, d: 2.6, h: 1.3 },
+  { k: 'pallets', x: 54, z: 6, yaw: 0, w: 4.2, d: 2.4, h: 1.2 },
+  { k: 'pallets', x: 48.5, z: 6, yaw: 0, w: 4.2, d: 2.4, h: 1.2 },
+  { k: 'toilet', x: 44, z: -40, yaw: 0, w: 1.2, d: 1.2, h: 2.4 },
+  { k: 'toilet', x: 45.5, z: -40, yaw: 0, w: 1.2, d: 1.2, h: 2.4 },
+  { k: 'toilet', x: 47, z: -40, yaw: 0, w: 1.2, d: 1.2, h: 2.4 },
+  { k: 'bins', x: 49.5, z: -40, yaw: 0, w: 2.4, d: 1.0, h: 1.2 },
+  { k: 'lighttower', x: -64, z: 50, yaw: 0.6, w: 2.2, d: 1.6, h: 9 },
+  { k: 'lighttower', x: 58, z: -59.3, yaw: -0.8, w: 2.2, d: 1.6, h: 9 },
+  { k: 'flag', x: 18, z: -60.2, yaw: 0, w: 0.3, d: 0.3, h: 8 },
+  { k: 'flag', x: 21, z: -60.2, yaw: 0, w: 0.3, d: 0.3, h: 8 },
+  { k: 'flag', x: 24, z: -60.2, yaw: 0, w: 0.3, d: 0.3, h: 8 },
+  { k: 'board', x: 6, z: -60.6, yaw: 0, w: 5, d: 0.4, h: 3.4 },
+];
+OBSTACLES.push(...DRESS.filter((d) => d.k !== 'container2').map((d, i) => box(`dress${i}`, d.x, d.z, d.w, d.d, 0, d.k === 'container' && d.x === 44 && d.z === 52 ? 5.2 : d.h, d.yaw)));
+
 export function groundAt(x: number, z: number): Ground {
   if (x > FACTORY.x0 && x < FACTORY.x1 && z > FACTORY.z0 && z < FACTORY.z1) return 'concrete';
   return 'gravel';

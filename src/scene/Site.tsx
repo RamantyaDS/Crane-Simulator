@@ -1,6 +1,7 @@
 // The factory construction site drawn from sim/site.ts: hard compacted yard with the excavation, the
 // half-built steel frame with its mezzanine and part of the roof, the annex, genset house, transformer bay, the
 // foundations and timbers, the main transformer lift plan marking, the 20 kV line, site cabins, fence and a tree line.
+import { Dressing } from './Dressing';
 import { EMBED } from '../embed';
 import { Text } from '@react-three/drei';
 import { useMemo } from 'react';
@@ -575,6 +576,7 @@ export function Site() {
   return (
     <group>
       <Ground />
+      <Dressing />
       {!EMBED.on && <LeafTrees trees={TREES} />}
       <Bake>
         <Excavation />
