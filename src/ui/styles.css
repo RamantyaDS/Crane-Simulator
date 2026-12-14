@@ -1229,3 +1229,18 @@ button.on {
 .cabbar button {
   padding: 6px 10px;
 }
+.signchip {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 12px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(194, 65, 12, 0.92);
+  color: #fff;
+  font-size: 14px;
+  pointer-events: none;
+}
+.signchip.stop {
+  background: rgba(220, 38, 38, 0.95);
+}

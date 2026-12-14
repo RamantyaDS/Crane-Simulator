@@ -1,3 +1,4 @@
+import { SIGN_TEXT, sig } from '../sim/signals';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CAMS, KEYS_COMMON, KEYS_CRANE, KEYS_DRIVE, PAD_KEYS, bindKeys, toggleEngine, toggleMode, touch } from '../input';
 import { FULL, NIGHT, setNight, setQuality } from '../scene/Adaptive';
@@ -406,6 +407,19 @@ function Panel() {
   );
 }
 
+/** What the signalman shows now (he stands by the load; in the cab he can be hard to see). */
+function SignChip() {
+  useUI((s) => s.tick);
+  const mode = useUI((s) => s.mode);
+  if (mode !== 'crane' || sig.cur === 'none') return null;
+  return (
+    <div className={`signchip ${sig.cur === 'stop' || sig.cur === 'estop' ? 'stop' : ''}`}>
+      Aba-aba signalman: <b>{SIGN_TEXT[sig.cur]}</b>
+      {sig.ignored > 0 && <small> · diabaikan {sig.ignored}×</small>}
+    </div>
+  );
+}
+
 /** In the cab the RCL is on the cab's own screen: a slim bar at the bottom keeps the essentials and the way out. */
 function CabBar() {
   useUI((s) => s.tick);
@@ -802,6 +816,7 @@ export function Hud() {
           </p>
         </div>
       </header>
+      <SignChip />
       {cam === 'cab' ? (
         <>
           <CabBar />

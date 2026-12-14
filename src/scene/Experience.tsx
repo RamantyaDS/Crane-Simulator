@@ -20,6 +20,7 @@ import { KilangSet } from './Kilang';
 import { HORIZON, SUN_DIR, SkyDome } from './Sky';
 import { WEATHER } from './weatherMode';
 import { Weather } from './Weather';
+import { Workers } from './Workers';
 import { SanyModel } from './Sany';
 import { ZoomlionModel } from './Zoomlion';
 
@@ -231,6 +232,7 @@ export function Experience() {
       </Environment>
       <ZoneContent />
       <Weather />
+      <Workers />
       {FULL ? (
         <EffectComposer multisampling={0}>
           {/* SMAA smooths the edges: the composer's default 8× multisampling looked the same but held an integrated GPU to ~24 fps */}
