@@ -1282,3 +1282,94 @@ button.on {
   margin-top: 6px;
   border-radius: 8px;
 }
+.sio-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 10, 16, 0.55);
+  padding: 12px;
+  z-index: 30;
+}
+.sio-card {
+  width: min(680px, 100%);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  background: rgba(13, 17, 21, 0.97);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 20px;
+}
+.sio-card h2 {
+  margin: 0 0 8px;
+  color: var(--accent);
+}
+.sio-name {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+}
+.sio-name input {
+  font: inherit;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+}
+.p2h {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.p2h li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.p2h small {
+  display: block;
+  color: var(--dim);
+}
+.p2h span {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.sio-card button.on {
+  border-color: #2fd27a;
+  color: #2fd27a;
+}
+.sio-card button.on.bad {
+  border-color: #ff5a4a;
+  color: #ff5a4a;
+}
+.sio-q {
+  font-size: 17px;
+}
+.sio-opts {
+  display: grid;
+  gap: 6px;
+}
+.sio-opts button {
+  text-align: left;
+  padding: 10px 12px;
+}
+.sio-res {
+  line-height: 1.8;
+}
+.sio-cert {
+  width: 100%;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+.sio-card a.big {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}

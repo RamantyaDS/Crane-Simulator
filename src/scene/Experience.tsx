@@ -15,7 +15,8 @@ import { CraneLights } from './Lights';
 import { Loads } from './Loads';
 import { Site } from './Site';
 import { City } from './city/City';
-import { CITY, KILANG, PUSAT } from '../sim/map';
+import { CITY, KILANG, PUSAT, SIO } from '../sim/map';
+import { SioCourse } from './SioCourse';
 import { KilangSet } from './Kilang';
 import { HORIZON, SUN_DIR, SkyDome } from './Sky';
 import { WEATHER } from './weatherMode';
@@ -205,6 +206,7 @@ export function ZoneContent({ drive = true }: { drive?: boolean }) {
     <>
       {CITY || PUSAT ? <City /> : <Site />}
       {KILANG && <KilangSet />}
+      {SIO && <SioCourse />}
       <Loads />
       {SPEC.crawler ? <SanyModel /> : BIG ? <ZoomlionModel /> : <CraneModel />}
       <CraneLights />

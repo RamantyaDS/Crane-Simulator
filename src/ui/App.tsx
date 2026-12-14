@@ -1,3 +1,4 @@
+import { SioPanel } from './Sio';
 import { PusatMission } from './PusatMission';
 import { SIGN_TEXT, sig } from '../sim/signals';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
@@ -11,7 +12,7 @@ import { plan } from '../sim/rigging';
 import { RIGGING } from '../sim/site';
 import { BLOCKS, FLY, MODELS, SPEC, chooseModel, maxParts } from '../sim/spec';
 import { ensureAudio, setSound, soundOn, soundStatus } from '../sound';
-import { CITY, KILANG, PUSAT } from '../sim/map';
+import { CITY, KILANG, PUSAT, SIO } from '../sim/map';
 import { CityMission, CityResult, MapPicker, cityRouteText } from './CityMission';
 import { KilangMission, KilangResult } from './KilangMission';
 import { cr, resetAll, useUI, type CamMode } from '../store';
@@ -799,6 +800,7 @@ export function App() {
 export function Hud() {
   const panel = useUI((s) => s.panel);
   const cam = useUI((s) => s.cam);
+  const started = useUI((s) => s.started);
   // the cab view starts with the controls folded away (the cab has its own screen); outside they come back
   useEffect(() => {
     useUI.getState().set({ panel: cam === 'cab' ? false : innerWidth > 700 });
@@ -829,7 +831,7 @@ export function Hud() {
           <Rcl />
         </>
       )}
-      {CITY ? <CityMission /> : KILANG ? <KilangMission /> : PUSAT ? <PusatMission /> : <Mission />}
+      {CITY ? <CityMission /> : KILANG ? <KilangMission /> : PUSAT ? <PusatMission /> : SIO ? (started ? <SioPanel /> : null) : <Mission />}
       <ChartView />
       <Toast />
       <Help />

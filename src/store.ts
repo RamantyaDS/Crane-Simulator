@@ -12,7 +12,8 @@ import * as convoy from './sim/convoy';
 import { initConvoy, stepConvoy } from './sim/convoy';
 import * as kilang from './sim/kilang';
 import { initKilang, stepKilang } from './sim/kilang';
-import { CITY, KILANG, PUSAT } from './sim/map';
+import { CITY, KILANG, PUSAT, SIO } from './sim/map';
+import { newExam, stepSio } from './sim/sio';
 import * as jobs from './sim/jobs';
 import { initJobs, stepJobs } from './sim/jobs';
 import { stepTraffic } from './sim/traffic';
@@ -22,6 +23,7 @@ export const cr: Crane = weatherWind(createCrane());
 if (CITY) initConvoy(cr);
 if (KILANG) initKilang(cr);
 if (PUSAT) initJobs();
+if (SIO) newExam();
 if (import.meta.env.DEV) Object.assign(globalThis, { cr, sim, convoy, kilang, jobs });
 
 export type CamMode = 'orbit' | 'cab' | 'hook' | 'rigger' | 'top';
@@ -76,6 +78,10 @@ export function advance(dt: number) {
     step(cr, total / n);
     if (CITY) stepConvoy(cr, total / n);
     if (KILANG) stepKilang(cr, total / n);
+  }
+  if (SIO) {
+    const m = stepSio(cr);
+    if (m) toast(m, 4000);
   }
   if (PUSAT) {
     stepTraffic(total, cr);
