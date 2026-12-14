@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fs from 'node:fs';
+import raw from '../../public/city/pusat.json';
 import { setModel } from './spec';
 setModel('zoomlion');
 import { applyPusat, JOBS, PUSAT_START, type PusatData } from './pusat';
@@ -7,7 +7,7 @@ import { LOADS, OBSTACLES, surfaceAt } from './site';
 import { routeTo, spawnCars, stepTraffic, traffic, edgePose } from './traffic';
 import { craneHits, create, step } from './crane';
 
-const d = JSON.parse(fs.readFileSync('public/city/pusat.json', 'utf8')) as PusatData;
+const d = raw as unknown as PusatData;
 applyPusat(d);
 
 describe('Jakarta Pusat', () => {
@@ -34,7 +34,7 @@ describe('Jakarta Pusat', () => {
     }
   });
   it('the job sites and the start are clear of buildings, and the GPS finds a way to every job', () => {
-    const blocked = (x: number, z: number) => OBSTACLES.some((o) => o.id.startsWith('gedung') && Math.abs(o.x - x) < o.hx + o.hz && Math.abs(o.z - z) < o.hx + o.hz && Math.hypot(o.x - x, o.z - z) < Math.min(o.hx, o.hz));
+    const blocked = (x: number, z: number) => OBSTACLES.some((o) => o.id?.startsWith('gedung') && Math.abs(o.x - x) < o.hx + o.hz && Math.abs(o.z - z) < o.hx + o.hz && Math.hypot(o.x - x, o.z - z) < Math.min(o.hx, o.hz));
     expect(blocked(PUSAT_START.x, PUSAT_START.z)).toBe(false);
     for (const j of JOBS) {
       expect(blocked(j.zone.x, j.zone.z), j.id).toBe(false);
@@ -64,7 +64,7 @@ describe('Jakarta Pusat', () => {
       const dz = z - o.z;
       return Math.abs(dx * c - dz * s) < o.hx && Math.abs(dx * s + dz * c) < o.hz;
     };
-    const blds = OBSTACLES.filter((o) => o.id.startsWith('gedung'));
+    const blds = OBSTACLES.filter((o) => o.id?.startsWith('gedung'));
     for (const j of JOBS)
       for (const p of j.props) {
         if (p.k === 'cone' || p.k === 'hoarding') continue;
