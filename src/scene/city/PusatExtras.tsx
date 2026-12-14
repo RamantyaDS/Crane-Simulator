@@ -105,7 +105,7 @@ function Trees() {
         const L = Math.hypot(bx - ax, bz - az);
         const nx = -(bz - az) / (L || 1);
         const nz = (bx - ax) / (L || 1);
-        for (let t = (14 - acc) % 14; t < L; t += 14) {
+        for (let t = (20 - acc) % 20; t < L; t += 20) {
           const f = t / L;
           for (const s of [-1, 1]) {
             const x = ax + (bx - ax) * f + nx * s * (r.w / 2 + 2.2);
@@ -115,10 +115,10 @@ function Trees() {
             out.push({ x, z, h: 0, s: 0.8 + (h - Math.floor(h)) * 0.5, r: h });
           }
         }
-        acc = (acc + L) % 14;
+        acc = (acc + L) % 20;
       }
     }
-    return out.slice(0, 3500);
+    return out.slice(0, 1600);
   }, []);
   return <LeafTrees trees={trees} />;
 }

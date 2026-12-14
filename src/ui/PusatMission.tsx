@@ -84,8 +84,12 @@ function MiniMap() {
   const route = useRef<{ t: number; id: string; pts: [number, number][] }>({ t: -99, id: '', pts: [] });
   useEffect(() => {
     let raf = 0;
-    const draw = () => {
+    let last = 0;
+    const main = PUSAT_DATA ? PUSAT_DATA.roads.filter((r) => MAIN.has(r.k) || r.k === 'residential') : [];
+    const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
+      if (now - last < 100) return; // ten times a second is plenty
+      last = now;
       const cv = ref.current;
       if (!cv || !PUSAT_DATA) return;
       const g = cv.getContext('2d')!;
@@ -97,8 +101,7 @@ function MiniMap() {
       g.fillStyle = '#1b2026';
       g.fillRect(0, 0, W, H);
       g.lineCap = 'round';
-      for (const r of PUSAT_DATA.roads) {
-        if (!MAIN.has(r.k) && r.k !== 'residential') continue;
+      for (const r of main) {
         const near = r.p.some(([x, z]) => Math.abs(x - cr.x) < 520 && Math.abs(z - cr.z) < 520);
         if (!near) continue;
         g.strokeStyle = MAIN.has(r.k) ? (r.b ? '#8f9aa3' : '#c9cfd4') : '#4a535c';
@@ -145,7 +148,7 @@ function MiniMap() {
       g.font = '11px sans-serif';
       g.fillText('U', W / 2 - 4, 12);
     };
-    draw();
+    raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, []);
   return <canvas ref={ref} className="minimap" width={220} height={160} aria-label="Peta mini" />;

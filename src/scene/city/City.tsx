@@ -3,7 +3,8 @@
 // (heights from the levels, else estimated), roof water tanks, the KRL tracks with catenary and Grogol station, the
 // flyover under construction with its piers, the work zone, and the trees and lamps along the route.
 import { Billboard, Text } from '@react-three/drei';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CITY_BIN, CAP_HALF, TRAILER_LEN, CATENARY_Y, CITY_DATA, DECK, DECK_S0, DECK_S1, DECK_W, DECK_YAW, GIRDER, JPO_Y, PIERS, SPAN, STREET, TRACKS, TRAILERS, WORK_SPOT, deckAt, deckTop, pierCap } from '../../sim/city';
 import { LeafTrees, type TreeAt } from '../treeKit';
@@ -196,7 +197,15 @@ const ROOF_COLS = { tile: new THREE.Color('#9c4f37'), tile2: new THREE.Color('#7
 
 /** Buildings in 300 m chunks (culled by the camera): walls with a facade texture, roofs, water tanks. */
 function Buildings({ m }: { m: Mats }) {
-  const [chunks, setChunks] = useState<{ walls: THREE.BufferGeometry; roofs: THREE.BufferGeometry; tanks: THREE.BufferGeometry; glass: THREE.BufferGeometry }[]>([]);
+  const [chunks, setChunks] = useState<{ walls: THREE.BufferGeometry; roofs: THREE.BufferGeometry; tanks: THREE.BufferGeometry; glass: THREE.BufferGeometry; cx: number; cz: number }[]>([]);
+  // chunks beyond the fog are not drawn at all (the Central Jakarta map is 3 × 6 km)
+  const groups = useRef<(THREE.Group | null)[]>([]);
+  useFrame(({ camera }) => {
+    chunks.forEach((c, i) => {
+      const g = groups.current[i];
+      if (g) g.visible = Math.hypot(c.cx - camera.position.x, c.cz - camera.position.z) < 950;
+    });
+  });
   useEffect(() => {
     let alive = true;
     void (async () => {
@@ -251,7 +260,12 @@ function Buildings({ m }: { m: Mats }) {
         }
       }
       if (!alive) return;
-      setChunks([...map.values()].map((c) => ({ walls: c.w.geometry(), roofs: c.r.geometry(), tanks: c.t.geometry(), glass: c.g.geometry() })));
+      setChunks(
+        [...map.entries()].map(([key, c]) => {
+          const [kx, kz] = key.split(',').map(Number);
+          return { walls: c.w.geometry(), roofs: c.r.geometry(), tanks: c.t.geometry(), glass: c.g.geometry(), cx: (kx + 0.5) * 300, cz: (kz + 0.5) * 300 };
+        }),
+      );
     })();
     return () => {
       alive = false;
@@ -260,7 +274,7 @@ function Buildings({ m }: { m: Mats }) {
   return (
     <group>
       {chunks.map((c, i) => (
-        <group key={i}>
+        <group key={i} ref={(o) => (groups.current[i] = o)}>
           <mesh geometry={c.walls} material={m.walls} castShadow receiveShadow />
           <mesh geometry={c.roofs} material={m.roofs} receiveShadow />
           <mesh geometry={c.tanks} material={m.tank} castShadow />
