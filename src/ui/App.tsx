@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CAMS, KEYS_COMMON, KEYS_CRANE, KEYS_DRIVE, PAD_KEYS, bindKeys, toggleEngine, toggleMode, touch } from '../input';
 import { FULL, NIGHT, setNight, setQuality } from '../scene/Adaptive';
+import { WEATHER, setWeather } from '../scene/weatherMode';
 import { Experience } from '../scene/Experience';
 import { chartTable, stopIndex } from '../sim/chart';
 import { JIB_RAISE_DEG, toggleHookStow, attachRig, lowerBoost, raiseBoost, bladeError, boomInRotor, detachRig, hangLen, nacelleUp, lockBoom, radius, setBeams, setBlock, setCounterweight, setDir, setFly, tipWorld, toggleSwingLock } from '../sim/crane';
@@ -361,6 +362,15 @@ function ViewPanel() {
         </button>
       </div>
       <p className="dim">Malam: lampu sorot crane menyinari hook dan area kerja; strobo, rotator, lampu aviasi merah dan lampu RCL di atap kabin lebih terlihat. Memuat ulang halaman.</p>
+      <h3>Cuaca</h3>
+      <div className="row">
+        {(['cerah', 'hujan', 'berangin'] as const).map((w) => (
+          <button key={w} className={WEATHER === w ? 'on' : ''} onClick={() => WEATHER !== w && setWeather(w)}>
+            {w === 'cerah' ? 'Cerah' : w === 'hujan' ? 'Hujan' : 'Berangin'}
+          </button>
+        ))}
+      </div>
+      <p className="dim">Hujan: awan rendah, jarak pandang pendek, tetesan hujan. Berangin: angin kencang dan berembus (beban berayun, RCL lebih ketat), debu beterbangan. Memuat ulang halaman.</p>
       <div className="row">
         <button
           onClick={() => {

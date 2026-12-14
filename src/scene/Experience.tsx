@@ -19,6 +19,7 @@ import { CITY, KILANG } from '../sim/map';
 import { KilangSet } from './Kilang';
 import { HORIZON, SUN_DIR, SkyDome } from './Sky';
 import { WEATHER } from './weatherMode';
+import { Weather } from './Weather';
 import { SanyModel } from './Sany';
 import { ZoomlionModel } from './Zoomlion';
 
@@ -229,6 +230,7 @@ export function Experience() {
         <Lightformer form="rect" intensity={0.35} color="#6b6458" scale={[120, 120, 1]} position={[0, -2, 0]} rotation={[-Math.PI / 2, 0, 0]} />
       </Environment>
       <ZoneContent />
+      <Weather />
       {FULL ? (
         <EffectComposer multisampling={0}>
           {/* SMAA smooths the edges: the composer's default 8× multisampling looked the same but held an integrated GPU to ~24 fps */}

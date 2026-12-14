@@ -1,6 +1,13 @@
 import { create as createStore } from 'zustand';
 import * as sim from './sim/crane';
 import { create as createCrane, step, type Crane } from './sim/crane';
+import { WEATHER } from './scene/weatherMode';
+/** The session's weather sets the mean wind (berangin: strong and gusty). */
+const weatherWind = (c: Crane) => {
+  if (WEATHER === 'berangin') c.windSet = c.wind = 9;
+  else if (WEATHER === 'hujan') c.windSet = c.wind = 5;
+  return c;
+};
 import * as convoy from './sim/convoy';
 import { initConvoy, stepConvoy } from './sim/convoy';
 import * as kilang from './sim/kilang';
@@ -8,7 +15,7 @@ import { initKilang, stepKilang } from './sim/kilang';
 import { CITY, KILANG } from './sim/map';
 
 // Simulation state, mutated in place every frame; `tick` bumps so React panels refresh at a modest rate.
-export const cr: Crane = createCrane();
+export const cr: Crane = weatherWind(createCrane());
 if (CITY) initConvoy(cr);
 if (KILANG) initKilang(cr);
 if (import.meta.env.DEV) Object.assign(globalThis, { cr, sim, convoy, kilang });
@@ -76,7 +83,7 @@ export function advance(dt: number) {
 export function resetAll() {
   // keep the load objects (the scene holds them) and refresh their state
   const keep = cr.loads;
-  const fresh = createCrane();
+  const fresh = weatherWind(createCrane());
   fresh.loads.forEach((l, i) => Object.assign(keep[i], l));
   Object.assign(cr, fresh, { loads: keep });
   if (CITY) initConvoy(cr);
