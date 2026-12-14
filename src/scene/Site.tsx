@@ -30,15 +30,58 @@ const S = {
   wire: new THREE.MeshStandardMaterial({ color: '#2a2a2a', metalness: 0.6, roughness: 0.5 }),
 };
 
+/** Large-scale patches over the yard (darker compacted lanes, damp low spots, lighter dry gravel, a few puddles),
+ *  mixed into the repeating gravel by the untiled uv so the ground no longer reads as one flat tile. */
+let macroTex: THREE.CanvasTexture | null = null;
+function macro() {
+  if (macroTex) return macroTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, 512, 512);
+  const blob = (x: number, y: number, r: number, col: string) => {
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, col);
+    grd.addColorStop(1, 'rgba(128,128,128,0)');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  };
+  for (let i = 0; i < 70; i++) blob(Math.random() * 512, Math.random() * 512, 20 + Math.random() * 70, Math.random() < 0.55 ? 'rgba(92,86,78,0.55)' : 'rgba(170,166,156,0.45)');
+  // damp low spots and puddles (dark, the shader makes them glossy)
+  for (let i = 0; i < 14; i++) blob(Math.random() * 512, Math.random() * 512, 4 + Math.random() * 9, 'rgba(40,40,44,0.9)');
+  macroTex = new THREE.CanvasTexture(c);
+  return macroTex;
+}
+const GROUND_MATS = new Map<THREE.Texture, THREE.MeshStandardMaterial>();
+function groundMat(detail: THREE.Texture) {
+  let m = GROUND_MATS.get(detail);
+  if (m) return m;
+  m = new THREE.MeshStandardMaterial({ map: detail, roughness: 0.95 });
+  const tex = macro();
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uMacro = { value: tex };
+    sh.vertexShader = sh.vertexShader.replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>\nvarying vec2 vMacro;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMacro = uv;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <uv_pars_fragment>', '#include <uv_pars_fragment>\nvarying vec2 vMacro;\nuniform sampler2D uMacro;\nfloat macroV;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nmacroV = texture2D(uMacro, vMacro).r;\ndiffuseColor.rgb *= 0.55 + macroV * 0.9;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.25, roughnessFactor, smoothstep(0.18, 0.3, macroV));');
+  };
+  GROUND_MATS.set(detail, m);
+  return m;
+}
+
 function Ground() {
   const gravel = useCanvasTexture(
     512,
     512,
     (g) => {
-      g.fillStyle = '#9b9384';
+      g.fillStyle = '#8d8676';
       g.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 16000; i++) {
-        const v = 110 + Math.random() * 70;
+      for (let i = 0; i < 22000; i++) {
+        const v = 95 + Math.random() * 85;
         g.fillStyle = `rgba(${v},${v - 6},${v - 18},0.5)`;
         g.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 2, 2);
       }
@@ -56,9 +99,8 @@ function Ground() {
   );
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={groundMat(gravel)}>
         <planeGeometry args={[420, 420]} />
-        <meshStandardMaterial map={gravel} roughness={0.95} />
       </mesh>
       {/* fields beyond the yard: the 4 000 t crane's camera sees much farther */}
       {SPEC.bigView && !EMBED.on && (
