@@ -10,9 +10,11 @@ const misi = (() => {
 })();
 export const CITY = misi === 'kota';
 export const KILANG = misi === 'kilang';
+/** Central Jakarta free roam with the order board of five jobs (the Zoomlion). */
+export const PUSAT = misi === 'pusat';
 
 /** Switch job: the page reloads on the other one (the run restarts). */
-export function chooseMap(job: 'pabrik' | 'kota' | 'kilang') {
+export function chooseMap(job: 'pabrik' | 'kota' | 'kilang' | 'pusat') {
   const u = new URL(location.href);
   if (job === 'pabrik') u.searchParams.delete('misi');
   else u.searchParams.set('misi', job);

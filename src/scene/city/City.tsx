@@ -5,12 +5,14 @@
 import { Billboard, Text } from '@react-three/drei';
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
-import { CAP_HALF, TRAILER_LEN, CATENARY_Y, CITY_DATA, DECK, DECK_S0, DECK_S1, DECK_W, DECK_YAW, GIRDER, JPO_Y, PIERS, SPAN, STREET, TRACKS, TRAILERS, WORK_SPOT, deckAt, deckTop, pierCap } from '../../sim/city';
+import { CITY_BIN, CAP_HALF, TRAILER_LEN, CATENARY_Y, CITY_DATA, DECK, DECK_S0, DECK_S1, DECK_W, DECK_YAW, GIRDER, JPO_Y, PIERS, SPAN, STREET, TRACKS, TRAILERS, WORK_SPOT, deckAt, deckTop, pierCap } from '../../sim/city';
 import { LeafTrees, type TreeAt } from '../treeKit';
 import { routeAt, routeLength } from '../../sim/convoy';
 import { useCanvasTexture } from '../parts';
 import { GeoBuf, dashes, polygon, ribbon, wall } from './cityGeo';
 import { CityVehicles } from './CityVehicles';
+import { PUSAT } from '../../sim/map';
+import { PusatExtras } from './PusatExtras';
 
 const tex = (draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w = 256, h = 256) => {
   const c = document.createElement('canvas');
@@ -66,7 +68,23 @@ function materials() {
     g.fillStyle = 'rgba(60,40,20,0.12)';
     g.fillRect(0, 186, w, 70); // rain streaks
   });
+  const curtain = tex((g, w, h) => {
+    // one 3 m × 3.6 m module of a curtain wall: tinted glass with a mullion grid and a spandrel band
+    const grd = g.createLinearGradient(0, 0, 0, h);
+    grd.addColorStop(0, '#5f86a6');
+    grd.addColorStop(1, '#3f6584');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2b3d4b';
+    g.fillRect(0, h - 40, w, 40);
+    g.fillStyle = '#c9d3da';
+    g.fillRect(0, 0, 6, h);
+    g.fillRect(w / 2 - 3, 0, 6, h - 40);
+    g.fillRect(0, h - 44, w, 5);
+    noise(g, w, h, 400, (v) => `rgba(255,255,255,${0.04 + v * 0.06})`);
+  });
   return {
+    glass: new THREE.MeshStandardMaterial({ map: curtain, roughness: 0.18, metalness: 0.55, vertexColors: true }),
     ground: new THREE.MeshStandardMaterial({ color: '#8a8676', roughness: 1 }),
     asphalt: new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.92 }),
     busway: new THREE.MeshStandardMaterial({ map: asphalt, color: '#c88a7c', roughness: 0.9 }),
@@ -88,7 +106,7 @@ function materials() {
     yellow: new THREE.MeshBasicMaterial({ color: '#ffd21a', transparent: true, opacity: 0.85, depthWrite: false }),
   };
 }
-type Mats = ReturnType<typeof materials>;
+export type Mats = ReturnType<typeof materials>;
 
 const MAIN = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
 
@@ -178,15 +196,15 @@ const ROOF_COLS = { tile: new THREE.Color('#9c4f37'), tile2: new THREE.Color('#7
 
 /** Buildings in 300 m chunks (culled by the camera): walls with a facade texture, roofs, water tanks. */
 function Buildings({ m }: { m: Mats }) {
-  const [chunks, setChunks] = useState<{ walls: THREE.BufferGeometry; roofs: THREE.BufferGeometry; tanks: THREE.BufferGeometry }[]>([]);
+  const [chunks, setChunks] = useState<{ walls: THREE.BufferGeometry; roofs: THREE.BufferGeometry; tanks: THREE.BufferGeometry; glass: THREE.BufferGeometry }[]>([]);
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const buf = await (await fetch((import.meta.env.BASE_URL ?? '/') + 'city/buildings.bin')).arrayBuffer();
+      const buf = await (await fetch((import.meta.env.BASE_URL ?? '/') + 'city/' + CITY_BIN)).arrayBuffer();
       const v = new DataView(buf);
       const n = v.getUint32(0, true);
       let o = 4;
-      const map = new Map<string, { w: GeoBuf; r: GeoBuf; t: GeoBuf }>();
+      const map = new Map<string, { w: GeoBuf; r: GeoBuf; t: GeoBuf; g: GeoBuf }>();
       for (let b = 0; b < n; b++) {
         const k = v.getUint8(o);
         const kind = v.getUint8(o + 1);
@@ -199,10 +217,14 @@ function Buildings({ m }: { m: Mats }) {
         const cz = pts.reduce((a, p) => a + p[1], 0) / k;
         const key = `${Math.floor(cx / 300)},${Math.floor(cz / 300)}`;
         let c = map.get(key);
-        if (!c) map.set(key, (c = { w: new GeoBuf(), r: new GeoBuf(), t: new GeoBuf() }));
+        if (!c) map.set(key, (c = { w: new GeoBuf(), r: new GeoBuf(), t: new GeoBuf(), g: new GeoBuf() }));
         const r = hash(cx, cz);
         const wc = WALL_COLS[Math.floor(r * WALL_COLS.length)];
         c.w.colour = [wc.r, wc.g, wc.b];
+        // glass towers: curtain wall in 3 m × 3.6 m modules, a little tint per tower
+        const tower = kind === 4;
+        const wb = tower ? c.g : c.w;
+        if (tower) c.g.colour = [0.8 + r * 0.25, 0.85 + r * 0.15, 0.9 + (1 - r) * 0.1];
         // walls: u in 3 m bays, v in 3.3 m floors
         let u = 0;
         for (let i = 0; i < k; i++) {
@@ -211,7 +233,7 @@ function Buildings({ m }: { m: Mats }) {
           const L = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
           // outward normal of a counter-clockwise ring (in x, z): (dz, −dx)
           const want = [(bb[1] - a[1]) / (L || 1), 0, -(bb[0] - a[0]) / (L || 1)];
-          c.w.quad([a[0], 0, a[1]], [bb[0], 0, bb[1]], [bb[0], h, bb[1]], [a[0], h, a[1]], want, [u / 3, 0], [(u + L) / 3, 0], [(u + L) / 3, h / 3.3], [u / 3, h / 3.3]);
+          wb.quad([a[0], 0, a[1]], [bb[0], 0, bb[1]], [bb[0], h, bb[1]], [a[0], h, a[1]], want, [u / 3, 0], [(u + L) / 3, 0], [(u + L) / 3, h / (tower ? 3.6 : 3.3)], [u / 3, h / (tower ? 3.6 : 3.3)]);
           u += L;
         }
         const area = Math.abs(pts.reduce((a, p, i) => a + p[0] * pts[(i + 1) % k][1] - pts[(i + 1) % k][0] * p[1], 0) / 2);
@@ -229,7 +251,7 @@ function Buildings({ m }: { m: Mats }) {
         }
       }
       if (!alive) return;
-      setChunks([...map.values()].map((c) => ({ walls: c.w.geometry(), roofs: c.r.geometry(), tanks: c.t.geometry() })));
+      setChunks([...map.values()].map((c) => ({ walls: c.w.geometry(), roofs: c.r.geometry(), tanks: c.t.geometry(), glass: c.g.geometry() })));
     })();
     return () => {
       alive = false;
@@ -242,6 +264,7 @@ function Buildings({ m }: { m: Mats }) {
           <mesh geometry={c.walls} material={m.walls} castShadow receiveShadow />
           <mesh geometry={c.roofs} material={m.roofs} receiveShadow />
           <mesh geometry={c.tanks} material={m.tank} castShadow />
+          <mesh geometry={c.glass} material={m.glass} castShadow receiveShadow />
         </group>
       ))}
     </group>
@@ -456,6 +479,15 @@ function Street() {
 export function City() {
   const m = useMemo(materials, []);
   void useCanvasTexture;
+  if (PUSAT)
+    return (
+      <group>
+        <GroundAndAreas m={m} />
+        <Roads m={m} />
+        <Buildings m={m} />
+        <PusatExtras m={m} />
+      </group>
+    );
   return (
     <group>
       <GroundAndAreas m={m} />

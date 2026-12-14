@@ -1,3 +1,4 @@
+import { PusatMission } from './PusatMission';
 import { SIGN_TEXT, sig } from '../sim/signals';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CAMS, KEYS_COMMON, KEYS_CRANE, KEYS_DRIVE, PAD_KEYS, bindKeys, toggleEngine, toggleMode, touch } from '../input';
@@ -10,7 +11,7 @@ import { plan } from '../sim/rigging';
 import { RIGGING } from '../sim/site';
 import { BLOCKS, FLY, MODELS, SPEC, chooseModel, maxParts } from '../sim/spec';
 import { ensureAudio, setSound, soundOn, soundStatus } from '../sound';
-import { CITY, KILANG } from '../sim/map';
+import { CITY, KILANG, PUSAT } from '../sim/map';
 import { CityMission, CityResult, MapPicker, cityRouteText } from './CityMission';
 import { KilangMission, KilangResult } from './KilangMission';
 import { cr, resetAll, useUI, type CamMode } from '../store';
@@ -812,7 +813,7 @@ export function Hud() {
         <div>
           <h1>{SPEC.name}</h1>
           <p>
-            Simulator {SANY ? `crawler crane ${SPEC.twin ? '4 500' : '2 000'} t` : ZL ? 'all-terrain crane 4 000 t' : 'rough terrain crane 145 t'} · {CITY ? 'konvoi Jakarta, flyover Latumenten' : KILANG ? 'Misi Kilang, reaktor 3 000 t' : SANY ? 'proyek kilang' : 'proyek pabrik'} · {mode === 'drive' ? 'mode jalan' : 'mode crane'}
+            Simulator {SANY ? `crawler crane ${SPEC.twin ? '4 500' : '2 000'} t` : ZL ? 'all-terrain crane 4 000 t' : 'rough terrain crane 145 t'} · {CITY ? 'konvoi Jakarta, flyover Latumenten' : KILANG ? 'Misi Kilang, reaktor 3 000 t' : PUSAT ? 'Jakarta Pusat, bebas jalan' : SANY ? 'proyek kilang' : 'proyek pabrik'} · {mode === 'drive' ? 'mode jalan' : 'mode crane'}
           </p>
         </div>
       </header>
@@ -828,7 +829,7 @@ export function Hud() {
           <Rcl />
         </>
       )}
-      {CITY ? <CityMission /> : KILANG ? <KilangMission /> : <Mission />}
+      {CITY ? <CityMission /> : KILANG ? <KilangMission /> : PUSAT ? <PusatMission /> : <Mission />}
       <ChartView />
       <Toast />
       <Help />
@@ -846,13 +847,19 @@ function Intro() {
       <div>
         <h1>Simulator Crane Traknus</h1>
         <MapPicker />
-        {!CITY && !KILANG && <ModelPicker />}
+        {!CITY && !KILANG && !PUSAT && <ModelPicker />}
         {CITY ? (
           <p>
             Zoomlion ZAT40000H dikawal Patwal dan mobil pilot lewat jalan asli Jakarta Barat (data OpenStreetMap): {cityRouteText()}, ±3,3 km sampai flyover
             Latumenten di perlintasan rel Grogol. Di lokasi: outrigger penuh, counterweight dari truk pengawal, lalu pasang empat girder PCU 30 m di atas rel KRL
             Duri–Tangerang di sela jadwal kereta. Berat girder dan tinggi pier PERKIRAAN. Catatan: aslinya pemasangan girder dikerjakan malam hari, dan crane
             sebesar ini tidak akan dipakai untuk girder flyover dalam kota.
+          </p>
+        ) : PUSAT ? (
+          <p>
+            Zoomlion ZAT40000H bebas berkeliling Jakarta Pusat dari data OpenStreetMap: Bundaran HI, Thamrin, Sudirman, Semanggi, Gatot Subroto, Kuningan, dengan
+            gedung-gedung tinggi dan lalu lintas (lajur kiri, lampu merah). Ambil order dari papan proyek: chiller ke atap gedung 47 m, merakit tower crane,
+            memasang JPO di Sudirman, girder flyover di Satrio, dan evakuasi kontainer terguling di Gatot Subroto. Berat dan ukuran beban PERKIRAAN.
           </p>
         ) : KILANG ? (
           <p>
@@ -882,6 +889,12 @@ function Intro() {
             <li>Setir sendiri ikuti mobil pilot, maksimal 25 km/jam. Jaga jarak, jangan masuk busway. Di tikungan pakai setir semua roda (3).</li>
             <li>Berhenti di kotak LIFT PLAN dekat rel. Pasang outrigger penuh, lalu counterweight dari truk pengawal.</li>
             <li>Angkat empat girder dari trailer di Jl. Dr. Makaliwe I ke bentang rel. Saat KRL lewat, tidak boleh ada yang menggantung rendah di atas rel.</li>
+          </ol>
+        ) : PUSAT ? (
+          <ol>
+            <li>Ambil order di papan proyek (kanan bawah). Ikuti garis GPS kuning di peta mini ke lingkaran lokasi. Mobil berhenti kalau crane menghalangi.</li>
+            <li>Di lokasi: outrigger penuh, lalu counterweight dari truk pengawal (hanya ada di lokasi proyek).</li>
+            <li>Angkat beban dari trailer ke tempatnya, ikuti aba-aba signalman. Tower crane harus dirakit berurutan. Selesai: dibayar dan dapat bintang.</li>
           </ol>
         ) : KILANG ? (
           <ol>

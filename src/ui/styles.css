@@ -1244,3 +1244,41 @@ button.on {
 .signchip.stop {
   background: rgba(220, 38, 38, 0.95);
 }
+.pusat .jobs {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  display: grid;
+  gap: 4px;
+}
+.pusat .jobs li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.pusat .jobs small {
+  display: block;
+  color: var(--dim);
+  font-size: 11px;
+}
+.pusat .steps {
+  margin: 6px 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+.pusat .steps .done {
+  color: #2fd27a;
+}
+.pusat .steps .now {
+  color: #ffc21a;
+}
+.minimap {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border-radius: 8px;
+}

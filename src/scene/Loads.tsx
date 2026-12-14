@@ -1,5 +1,6 @@
 // The loads (the genset is the detailed Genset Simulator model) at their poses, their destination markings, and the
 // rigging drawn between the hook and the lifting points: wire or chain legs, the spreader bar, shackles.
+import { ROLL } from '../sim/pusat';
 import { RoundedBox, Text } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
@@ -480,6 +481,8 @@ function Girder({ d }: { d: LoadDef }) {
 
 function LoadMesh({ d }: { d: LoadDef }) {
   if (d.look === 'girder') return <Girder d={d} />;
+  if (d.look === 'truss') return <Truss d={d} />;
+  if (d.look === 'container') return <Container d={d} />;
   if (d.upend) return <Vessel d={d} />;
   if (d.look === 'blade') return <Blade d={d} />;
   if (d.look === 'nacelle') return <Nacelle d={d} />;
@@ -490,6 +493,78 @@ function LoadMesh({ d }: { d: LoadDef }) {
   if (d.look === 'beams') return <Beams d={d} />;
   if (d.look === 'tank') return <Tank d={d} />;
   return <BigTrafo d={d} />;
+}
+
+/** A steel lattice: four chords along the longest side, bracing between them (JPO spans, tower crane mast and jib). */
+function Truss({ d }: { d: LoadDef }) {
+  const [sx, sy, sz] = d.size;
+  const vertical = sy > sx && sy > sz;
+  const L = vertical ? sy : sx;
+  const a = vertical ? sx : sy; // across
+  const b = sz;
+  const parts = useMemo(() => {
+    const out: { p: [number, number, number]; s: [number, number, number]; r: [number, number, number] }[] = [];
+    const t = 0.16;
+    // chords
+    for (const u of [-1, 1]) for (const v of [-1, 1]) out.push({ p: [0, (u * (a - t)) / 2, (v * (b - t)) / 2], s: [L, t, t], r: [0, 0, 0] });
+    // bracing: verticals and diagonals every bay on the two long faces, cross members on top and bottom
+    const bays = Math.max(2, Math.round(L / 2.4));
+    const bay = L / bays;
+    for (let i = 0; i <= bays; i++) {
+      const x = -L / 2 + i * bay;
+      for (const v of [-1, 1]) out.push({ p: [x, 0, (v * (b - t)) / 2], s: [0.08, a, 0.08], r: [0, 0, 0] });
+      for (const u of [-1, 1]) out.push({ p: [x, (u * (a - t)) / 2, 0], s: [0.08, 0.08, b], r: [0, 0, 0] });
+      if (i < bays) {
+        const ang = Math.atan2(a, bay) * (i % 2 ? 1 : -1);
+        for (const v of [-1, 1]) out.push({ p: [x + bay / 2, 0, (v * (b - t)) / 2], s: [Math.hypot(bay, a), 0.07, 0.07], r: [0, 0, ang] });
+      }
+    }
+    // a JPO gets its walkway deck and roof
+    if (d.id.startsWith('jpo')) {
+      out.push({ p: [0, -a / 2 + 0.1, 0], s: [L, 0.12, b - 0.2], r: [0, 0, 0] });
+      out.push({ p: [0, a / 2 + 0.05, 0], s: [L, 0.06, b + 0.3], r: [0, 0, 0] });
+    }
+    return out;
+  }, [L, a, b, d.id]);
+  const mat = d.id.startsWith('jpo') ? C.steel : M.hookYellow;
+  return (
+    <group position={[0, vertical ? sy / 2 : sy / 2, 0]} rotation={[0, 0, vertical ? Math.PI / 2 : 0]}>
+      {parts.map((q, i) => (
+        <mesh key={i} material={mat} position={q.p} rotation={q.r} castShadow>
+          <boxGeometry args={q.s} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+let containerMat: THREE.MeshStandardMaterial | null = null;
+/** A 20 ft box in a shipping line's colour, corrugated. */
+function Container({ d }: { d: LoadDef }) {
+  const [sx, sy, sz] = d.size;
+  if (!containerMat) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#b0472a';
+    g.fillRect(0, 0, 256, 128);
+    for (let x = 0; x < 256; x += 8) {
+      g.fillStyle = 'rgba(0,0,0,0.2)';
+      g.fillRect(x, 0, 3, 128);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    g.font = 'bold 30px Arial';
+    g.fillText('SAMUDERA', 40, 74);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    containerMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, metalness: 0.3 });
+  }
+  return (
+    <mesh material={containerMat} position={[0, sy / 2, 0]} castShadow receiveShadow>
+      <boxGeometry args={[sx, sy, sz]} />
+    </mesh>
+  );
 }
 
 function OneLoad({ L }: { L: LoadState }) {
@@ -523,7 +598,7 @@ function OneLoad({ L }: { L: LoadState }) {
       return;
     }
     if (L.state === 'fallen') g.rotation.copy(e.set(0.3, L.yaw, 0.5, 'YXZ'));
-    else g.rotation.copy(e.set(L.state === 'air' ? L.tilt : 0, L.yaw, 0, 'YXZ'));
+    else g.rotation.copy(e.set((L.state === 'air' ? L.tilt : 0) + (ROLL.get(L.def.id) ?? 0), L.yaw, 0, 'YXZ'));
   });
   return (
     <group ref={ref}>

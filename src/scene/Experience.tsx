@@ -15,7 +15,7 @@ import { CraneLights } from './Lights';
 import { Loads } from './Loads';
 import { Site } from './Site';
 import { City } from './city/City';
-import { CITY, KILANG } from '../sim/map';
+import { CITY, KILANG, PUSAT } from '../sim/map';
 import { KilangSet } from './Kilang';
 import { HORIZON, SUN_DIR, SkyDome } from './Sky';
 import { WEATHER } from './weatherMode';
@@ -203,7 +203,7 @@ function CameraRig() {
 export function ZoneContent({ drive = true }: { drive?: boolean }) {
   return (
     <>
-      {CITY ? <City /> : <Site />}
+      {CITY || PUSAT ? <City /> : <Site />}
       {KILANG && <KilangSet />}
       <Loads />
       {SPEC.crawler ? <SanyModel /> : BIG ? <ZoomlionModel /> : <CraneModel />}

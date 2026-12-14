@@ -59,6 +59,28 @@ SANY SCC45000A boom ganda menjalani satu hari *critical lift* penuh di plot kila
 - **Set di pondasi**: sling dikendurkan sampai beban hook ±2 000 t, lalu tray diturunkan ke blok, baru sling dilepas. Kalau beban habis dengan tray masih menggantung, crane terjungkal ke belakang (ada alarm stabilitas mundur).
 - **Catatan realisme**: daya dukung tanah, matras, prakiraan angin, crane tailing, dan kapasitas semuanya PERKIRAAN untuk permainan. SANY tidak menerbitkan load chart model ini.
 
+## Jakarta Pusat · bebas jalan
+Buka dengan `?misi=pusat` atau pilih di layar pembuka: https://ramantyads.github.io/Crane-Simulator/?misi=pusat
+
+Zoomlion ZAT40000H bebas berkeliling Jakarta Pusat. Peta dari OpenStreetMap: Bundaran HI, Thamrin, Sudirman, Semanggi, Gatot Subroto, dan Kuningan, dengan ±31 ribu gedung (menara tinggi berdinding kaca) dan viaduk LRT. Lalu lintas berjalan di lajur kiri, berhenti di lampu merah, dan berhenti kalau crane menghalangi. Di kanan bawah ada papan order dengan peta mini dan garis GPS.
+
+Lima proyek di jalan asli:
+1. Chiller 14 t ke atap gedung 47 m (Jl. MH Thamrin).
+2. Merakit tower crane berurutan: 3 mast, unit slewing, jib (BDNI Center, Jl. KH Mas Mansyur).
+3. JPO dua bentang melintasi Jl. Jend. Sudirman.
+4. Girder baja di atas Jl. Prof. Dr. Satrio.
+5. Evakuasi kontainer terguling di Jl. Gatot Subroto. Kontainer tegak sendiri saat terangkat.
+
+Counterweight hanya tersedia di lokasi proyek. Setiap proyek selesai memberi bayaran dan bintang. Nilai bintang dikurangi oleh tabrakan, aba-aba signalman yang diabaikan, dan waktu. Kas dan bintang tersimpan di browser.
+
+Berat dan ukuran beban adalah PERKIRAAN untuk permainan. Peta diolah dengan `node scripts/prep-pusat.mjs osm-pusat.json`. Inputnya ekspor Overpass `out geom tags`: highway, building, railway, landuse, leisure, air, dan sinyal lalu lintas, bbox -6.229,106.804,-6.178,106.833.
+
+## Kru angkat, kabin, cuaca
+- **Signalman:** berompi oranye, memberi aba-aba tangan standar (naik, turun, swing, boom naik/turun, stop, stop darurat). Aba-aba juga tertulis di layar.
+- **Rigger:** dua orang memegang tag line saat beban terbang.
+- **Kabin Zoomlion:** layar RCL hidup dan joystick ikut bergerak. Panel besar diganti bar ringkas.
+- **Cuaca (tab Tampilan):** cerah, hujan, atau berangin. Berangin berarti angin 9 m/s berembus.
+
 ## Kontrol
 - **Mode crane**: A/D swing, W/S boom, E/Q telescope, R/F hoist (Shift = cepat), Spasi rem swing, L swing lock, Z/X tag line.
 - **Mode jalan**: W/S gas/rem, A/D setir, Q/E maju/mundur, 1–4 mode setir, H gigi, P rem parkir.

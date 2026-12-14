@@ -242,6 +242,14 @@ export async function loadCity() {
 }
 
 /** Take the city data (fetched, or read from disk by the tests) and put the mission into the site tables. */
+/** The buildings file the city scene loads (the Latumenten map's, or another map's). */
+export let CITY_BIN = 'buildings.bin';
+/** Another map (Jakarta Pusat) uses the city scene's roads and buildings without the Latumenten mission. */
+export function setCityRaw(d: CityData, bin: string) {
+  CITY_DATA = d;
+  CITY_BIN = bin;
+}
+
 export function setCityData(d: CityData) {
   CITY_DATA = d;
   applyCity();
