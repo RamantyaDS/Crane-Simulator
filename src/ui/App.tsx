@@ -406,6 +406,31 @@ function Panel() {
   );
 }
 
+/** In the cab the RCL is on the cab's own screen: a slim bar at the bottom keeps the essentials and the way out. */
+function CabBar() {
+  useUI((s) => s.tick);
+  const ui = useUI();
+  const pct = Math.min(1.25, cr.pct);
+  const col = cr.pct >= 1 ? '#ff3b2f' : cr.pct > 0.9 ? '#ffc21a' : '#2fd27a';
+  return (
+    <div className="cabbar">
+      <button onClick={() => ui.set({ panel: !ui.panel })} aria-label="Panel kontrol">
+        ☰
+      </button>
+      <span>
+        <b>{fmt(cr.hookKg / 1000)} t</b> / {cr.rating.kg > 0 ? `${fmt(cr.rating.kg / 1000)} t` : '—'}
+      </span>
+      <i className="pbar">
+        <b style={{ width: `${(pct / 1.25) * 100}%`, background: col }} />
+      </i>
+      <span style={{ color: col }}>{Math.round(pct * 100)}%</span>
+      {cr.lockout && <span className="alarm">LOCKOUT</span>}
+      <button onClick={() => ui.set({ mode: ui.mode === 'crane' ? 'drive' : 'crane' })}>{ui.mode === 'crane' ? 'Mode jalan' : 'Mode crane'}</button>
+      <button onClick={() => ui.set({ cam: 'orbit' })}>Keluar kabin</button>
+    </div>
+  );
+}
+
 /** The RCL display, like the cab's: rated vs actual, radius, length and angle, configuration, alarms. */
 function Rcl() {
   useUI((s) => s.tick);
@@ -758,6 +783,11 @@ export function App() {
 /** Everything on screen over the 3D view; the Traknus World shows this while the player operates the crane. */
 export function Hud() {
   const panel = useUI((s) => s.panel);
+  const cam = useUI((s) => s.cam);
+  // the cab view starts with the controls folded away (the cab has its own screen); outside they come back
+  useEffect(() => {
+    useUI.getState().set({ panel: cam === 'cab' ? false : innerWidth > 700 });
+  }, [cam]);
   const mode = useUI((s) => s.mode);
   return (
     <>
@@ -772,8 +802,17 @@ export function Hud() {
           </p>
         </div>
       </header>
-      <Panel />
-      <Rcl />
+      {cam === 'cab' ? (
+        <>
+          <CabBar />
+          {panel && <Panel />}
+        </>
+      ) : (
+        <>
+          <Panel />
+          <Rcl />
+        </>
+      )}
       {CITY ? <CityMission /> : KILANG ? <KilangMission /> : <Mission />}
       <ChartView />
       <Toast />

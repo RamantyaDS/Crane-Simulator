@@ -4,11 +4,14 @@
 // roof window and big side window. Each body is lofted through a few outline rings (plan shapes at given heights), so
 // its faces lean and taper like the real cab.
 import { Text } from '@react-three/drei';
-import { useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three-stdlib';
 import { Box, Cyl, M } from './parts';
 import { LAMPS } from './Zoomlion';
+import { radius } from '../sim/crane';
+import { cr } from '../store';
 
 /** Cab paint: mid grey like the product photos (the carrier itself stays gunmetal), so the dark glass and fascia read. */
 const CAB = new THREE.MeshStandardMaterial({ color: '#9aa1a7', metalness: 0.4, roughness: 0.35 });
@@ -294,36 +297,77 @@ function Strut({ a, b, w, m = FRAME }: { a: number[]; b: number[]; w: number; m?
 }
 
 /** The crane control display: load chart readout, boom diagram, bars (static picture, lit). */
+function drawScreen(g: CanvasRenderingContext2D) {
+  const W = 256;
+  g.fillStyle = '#0b1a24';
+  g.fillRect(0, 0, W, 160);
+  g.fillStyle = '#9bd12a';
+  g.font = 'bold 15px sans-serif';
+  g.fillText('ZOOMLION  RCL', 10, 20);
+  const pct = Math.min(1.25, cr.pct);
+  const col = cr.pct >= 1 ? '#ff3b2f' : cr.pct > 0.9 ? '#ffc21a' : '#2fd27a';
+  g.fillStyle = col;
+  g.font = 'bold 30px sans-serif';
+  g.fillText(`${Math.round(pct * 100)}%`, 150, 26);
+  // boom sketch at its real angle
+  const a = cr.angle;
+  g.strokeStyle = '#4fc3f7';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(24, 132);
+  g.lineTo(24 + Math.cos(a) * 100, 132 - Math.sin(a) * 100);
+  g.stroke();
+  g.fillStyle = '#e8eaec';
+  g.font = '13px sans-serif';
+  const t = (kg: number) => `${(kg / 1000).toFixed(1)} t`;
+  const rows: [string, string][] = [
+    ['Beban', t(cr.hookKg)],
+    ['Kapasitas', cr.rating.kg > 0 ? t(cr.rating.kg) : '—'],
+    ['Radius', `${radius(cr).toFixed(1)} m`],
+    ['Sudut', `${((a * 180) / Math.PI).toFixed(0)}°`],
+    ['Boom', `${cr.length.toFixed(1)} m`],
+  ];
+  rows.forEach(([k, v], i) => {
+    g.fillStyle = '#9aa7b0';
+    g.fillText(k, 132, 52 + i * 19);
+    g.fillStyle = '#ffffff';
+    g.fillText(v, 200, 52 + i * 19);
+  });
+  // load bar: green to 90 %, amber to 100 %, red over
+  g.fillStyle = '#26323b';
+  g.fillRect(10, 146, 236, 8);
+  g.fillStyle = col;
+  g.fillRect(10, 146, Math.min(236, 236 * (pct / 1.25)), 8);
+  g.fillStyle = '#ffffff';
+  g.fillRect(10 + 236 * (0.9 / 1.25), 143, 2, 14);
+  g.fillRect(10 + 236 * (1 / 1.25), 143, 2, 14);
+  if (cr.lockout) {
+    g.fillStyle = '#ff3b2f';
+    g.font = 'bold 14px sans-serif';
+    g.fillText('LOCKOUT', 20, 44);
+  }
+}
+
+/** The RCL display in the cab, redrawn five times a second from the crane. */
 function useScreen() {
-  return useMemo(() => {
+  const mat = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 160;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#0b1a24';
-    g.fillRect(0, 0, 256, 160);
-    g.fillStyle = '#9bd12a';
-    g.font = 'bold 16px sans-serif';
-    g.fillText('ZOOMLION  RCL', 10, 22);
-    g.strokeStyle = '#4fc3f7';
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(30, 135);
-    g.lineTo(150, 50);
-    g.stroke();
-    g.fillStyle = '#e8eaec';
-    g.font = '13px sans-serif';
-    for (const [i, t] of ['Beban', 'Radius', 'Sudut', 'Panjang'].entries()) g.fillText(t, 165, 60 + i * 22);
-    g.fillStyle = '#2fd27a';
-    g.fillRect(10, 145, 160, 8);
-    g.fillStyle = '#ffc21a';
-    g.fillRect(170, 145, 40, 8);
-    g.fillStyle = '#ff3b2f';
-    g.fillRect(210, 145, 36, 8);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.userData.g = c.getContext('2d');
+    drawScreen(t.userData.g);
     return new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.9, roughness: 0.3 });
   }, []);
+  const last = useRef(0);
+  useFrame(({ clock }) => {
+    if (clock.elapsedTime - last.current < 0.2) return;
+    last.current = clock.elapsedTime;
+    drawScreen(mat.map!.userData.g);
+    mat.map!.needsUpdate = true;
+  });
+  return mat;
 }
 
 /** Inside the operator's cab, as the cab camera sees it: lined walls under the windows and on the back, the window
@@ -331,6 +375,13 @@ function useScreen() {
  *  display pod at the front right, pedals and the sun blind. */
 function OperatorInterior() {
   const screen = useScreen();
+  // left stick: swing (sideways) and telescope (fore-aft); right stick: hoist (sideways) and luffing (fore-aft)
+  const sticks = useRef<(THREE.Group | null)[]>([]);
+  useFrame(() => {
+    const [l, r] = sticks.current;
+    if (l) l.rotation.set(-cr.teleLever * 0.35, 0, -cr.swingLever * 0.35);
+    if (r) r.rotation.set(-cr.luffLever * 0.35, 0, -cr.hoistLever * 0.35);
+  });
   const g = useMemo(() => {
     const lin = new Tris();
     const R = OP_RINGS;
@@ -397,8 +448,10 @@ function OperatorInterior() {
           <Box s={[0.2, 0.42, 0.7]} r={0.03} m={FRAME} position={[0, 0.6, 0.0]} />
           <Box s={[0.2, 0.06, 0.32]} r={0.02} m={SEAT} position={[0, 0.84, -0.2]} />
           <Box s={[0.16, 0.02, 0.26]} m={M.dash} position={[0, 0.82, 0.18]} />
-          <Cyl r={0.018} l={0.16} m={M.black} position={[0, 0.92, 0.12]} seg={8} />
-          <Box s={[0.06, 0.1, 0.06]} r={0.02} m={M.black} position={[0, 1.02, 0.12]} />
+          <group ref={(o) => (sticks.current[k > 0 ? 0 : 1] = o)} position={[0, 0.84, 0.12]}>
+            <Cyl r={0.018} l={0.16} m={M.black} position={[0, 0.08, 0]} seg={8} />
+            <Box s={[0.06, 0.1, 0.06]} r={0.02} m={M.black} position={[0, 0.18, 0]} />
+          </group>
           {[-0.05, 0, 0.05].map((z) => (
             <Box key={z} s={[0.03, 0.015, 0.025]} m={M.amberLight} position={[k * -0.04, 0.835, 0.25 + z]} />
           ))}

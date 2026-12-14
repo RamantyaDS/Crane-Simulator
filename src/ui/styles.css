@@ -1193,3 +1193,39 @@ button.on {
   font-size: 11px;
   color: var(--dim);
 }
+.cabbar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  backdrop-filter: blur(6px);
+  font-size: 13px;
+  white-space: nowrap;
+  max-width: calc(100% - 20px);
+  overflow-x: auto;
+}
+.cabbar .pbar {
+  width: 120px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.cabbar .pbar b {
+  display: block;
+  height: 100%;
+}
+.cabbar .alarm {
+  color: #ff3b2f;
+  font-weight: 700;
+}
+.cabbar button {
+  padding: 6px 10px;
+}
