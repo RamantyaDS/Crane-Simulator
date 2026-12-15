@@ -17,6 +17,9 @@ import { Site } from './Site';
 import { City } from './city/City';
 import { CITY, KILANG, PUSAT, SIO } from '../sim/map';
 import { SioCourse } from './SioCourse';
+import { PadMats } from './PadMats';
+import { EMBED } from '../embed';
+const EMBED_ON = EMBED.on;
 import { KilangSet } from './Kilang';
 import { HORIZON, SUN_DIR, SkyDome } from './Sky';
 import { WEATHER } from './weatherMode';
@@ -210,6 +213,7 @@ export function ZoneContent({ drive = true }: { drive?: boolean }) {
       <Loads />
       {SPEC.crawler ? <SanyModel /> : BIG ? <ZoomlionModel /> : <CraneModel />}
       <CraneLights />
+      {!EMBED_ON && <PadMats />}
       <RadiusRing />
       <Fx />
       {drive && <CameraRig />}

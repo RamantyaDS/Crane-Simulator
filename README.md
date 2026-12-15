@@ -75,10 +75,19 @@ Counterweight hanya tersedia di lokasi proyek. Setiap proyek selesai memberi bay
 
 Berat dan ukuran beban adalah PERKIRAAN untuk permainan. Peta diolah dengan `node scripts/prep-pusat.mjs osm-pusat.json`. Inputnya ekspor Overpass `out geom tags`: highway, building, railway, landuse, leisure, air, dan sinyal lalu lintas, bbox -6.229,106.804,-6.178,106.833.
 
+## Ujian SIO operator · latihan
+Buka dengan `?misi=sio` atau pilih di layar pembuka. Ujian tiga bagian seperti ujian operator crane, dengan nilai lulus 70:
+1. **P2H** (bobot 30%): keliling unit dan baca kondisi 10 titik (ban, hidrolik, tali kawat, safety latch, outrigger, RCL, anti two-block, lampu, APAR, oli). Kerusakannya acak dan selalu ada minimal satu yang kritis. Tandai Baik atau Rusak, lalu putuskan apakah unit laik dioperasikan.
+2. **Teori K3** (bobot 30%): 12 soal pilihan ganda (aba-aba tangan, radius, RCL, anti two-block, jarak aman SUTM, outrigger, matras, tag line, angin, side loading), masing-masing dengan penjelasan.
+3. **Praktik** (bobot 40%): beban uji beton 6 t dari pad A, lewat dua gerbang (di antara tiang, di bawah palang 5 m), diletakkan di kotak B. Penilaian memperhitungkan gerbang yang meleset, tabrakan, lockout, ayunan beban, dan waktu.
+
+Hasil akhirnya berupa sertifikat latihan (gambar PNG). Ini **latihan di simulator, bukan SIO resmi**. SIO asli diterbitkan Kemnaker setelah pelatihan dan uji oleh lembaga yang ditunjuk, sesuai Permenaker No. 8 Tahun 2020 tentang K3 Pesawat Angkat dan Pesawat Angkut.
+
 ## Kru angkat, kabin, cuaca
 - **Signalman:** berompi oranye, memberi aba-aba tangan standar (naik, turun, swing, boom naik/turun, stop, stop darurat). Aba-aba juga tertulis di layar.
 - **Rigger:** dua orang memegang tag line saat beban terbang.
 - **Kabin Zoomlion:** layar RCL hidup dan joystick ikut bergerak. Panel besar diganti bar ringkas.
+- **Matras outrigger:** pelat baja di atas balok kayu muncul di bawah tiap pad saat outrigger dibentangkan.
 - **Cuaca (tab Tampilan):** cerah, hujan, atau berangin. Berangin berarti angin 9 m/s berembus.
 
 ## Kontrol

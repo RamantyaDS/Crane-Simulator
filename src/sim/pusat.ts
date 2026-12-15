@@ -207,9 +207,9 @@ function jobTower(): Job {
           [13, 1.6, 0],
         ],
         pairs: [[0, 1]],
-        start: { x: P(t2.x, t2.z, -18, -9, ry).x, z: P(t2.x, t2.z, -18, -9, ry).z, yaw: yawOf(D(ry).dx, D(ry).dz), y: 0 },
+        start: { x: -41, z: 880, yaw: yawOf(D(ry).dx, D(ry).dz), y: 0 },
         dest: { x: base.x, z: base.z, yaw: 0, y: top + 3.0, label: 'Jib di atas unit slewing' },
-        note: 'Jib lattice 40 m ±7 t (PERKIRAAN), titik angkat tidak simetris: beban miring kalau sling sama panjang. Sling 2 kaki 6 m.',
+        note: 'Jib lattice 40 m ±7 t (PERKIRAAN), titik angkat tidak simetris: beban miring kalau sling sama panjang. Sling 2 kaki 14 m.',
         look: 'truss',
         mount: true,
       }),
@@ -233,7 +233,7 @@ function jobJpo(): Job {
   const ry = -0.899; // road direction (northbound carriageway)
   const crane = P(A.x, A.z, -26, 0, ry);
   const tr = P(B.x, B.z, -22, 0, ry + Math.PI);
-  const tr2 = P(B.x, B.z, 6, 0, ry + Math.PI);
+  const tr2 = P(B.x, B.z, -34, 0, ry + Math.PI);
   const half = (i: number, from: { x: number; z: number }): LoadDef => {
     const c = at(i ? 9.75 : -9.75);
     return load({
@@ -249,7 +249,7 @@ function jobJpo(): Job {
       pairs: [[0, 1]],
       start: { x: from.x, z: from.z, yaw: yawOf(D(ry).dx, D(ry).dz), y: 1.45 },
       dest: { x: c.x, z: c.z, yaw: yw, y: H, label: `JPO bentang ${i + 1}: tangga ${i ? 'barat' : 'timur'} ke kolom tengah` },
-      note: 'Rangka baja JPO 19,5 m ±16 t (PERKIRAAN). Sling 2 kaki 6 m. Putar sejajar sumbu JPO dengan tag line, dudukkan di menara tangga dan kolom tengah.',
+      note: 'Rangka baja JPO 19,5 m ±16 t (PERKIRAAN). Sling 2 kaki 14 m. Putar sejajar sumbu JPO dengan tag line, dudukkan di menara tangga dan kolom tengah.',
       look: 'truss',
     });
   };
@@ -283,7 +283,7 @@ function jobGirder(): Job {
   const { dx, dz } = D(ry);
   const across = yawOf(-dz, dx);
   const crane = P(road.x, road.z, -30, 0, ry);
-  const t1 = P(road.x, road.z, 30, 0, ry);
+  const t1 = P(road.x, road.z, -8, 3.5, ry);
   const g = (i: number, from: { x: number; z: number }): LoadDef => {
     const c = P(road.x, road.z, i ? 1.6 : -1.6, 0, ry);
     return load({
@@ -299,7 +299,7 @@ function jobGirder(): Job {
       pairs: [[0, 1]],
       start: { x: P(from.x, from.z, 0, i ? 0.7 : -0.7, ry).x, z: P(from.x, from.z, 0, i ? 0.7 : -0.7, ry).z, yaw: yawOf(dx, dz), y: 1.45 },
       dest: { x: c.x, z: c.z, yaw: across, y: H, label: `Girder ${i + 1} di atas kedua pier` },
-      note: 'Girder baja 20 m ±26 t (PERKIRAAN). Sling 2 kaki 6 m. Putar melintang jalan, dudukkan di kepala kedua pier.',
+      note: 'Girder baja 20 m ±26 t (PERKIRAAN). Sling 2 kaki 14 m. Putar melintang jalan, dudukkan di kepala kedua pier.',
       look: 'girder',
     });
   };
@@ -328,7 +328,7 @@ function jobAccident(): Job {
   const { dx, dz } = D(ry);
   const yw = yawOf(dx, dz);
   const box20 = P(road.x, road.z, 0, 1.2, ry);
-  const lowbed = P(road.x, road.z, 26, 0.5, ry);
+  const lowbed = P(road.x, road.z, -44, 0.5, ry);
   const crane = P(road.x, road.z, -24, 0, ry);
   const wreck = P(road.x, road.z, -8, -2.5, ry);
   return {
@@ -338,7 +338,7 @@ function jobAccident(): Job {
     brief: 'Truk kontainer terguling, kontainer 20 kaki (±22 t, isi) jatuh rebah di jalan. Polisi menutup lajur. Angkat kontainer (ia tegak sendiri saat terangkat), taruh di lowbed. Makin lama, macet makin panjang.',
     zone: { x: crane.x, z: crane.z, r: 30 },
     props: [
-      ...trailer(lowbed.x, lowbed.z, ry),
+      ...trailer(lowbed.x, lowbed.z, ry + Math.PI),
       { k: 'truck', x: wreck.x, z: wreck.z, yaw: yw + 0.5, hx: 3.2, hz: 1.25, y0: 0, y1: 2.6, solid: true },
       ...cones(road.x, road.z, ry, 70, 5),
     ],
@@ -395,7 +395,7 @@ export function applyPusat(d: PusatData) {
   // the rooftop: the building itself is solid (from the map); its roof is a surface
   SURFACES.push({ id: 'atap-chiller', b: { id: 'atap', x: 470.6, z: -1893.5, hx: 16, hz: 16, yaw: 0.05, y0: 0, y1: 47.4 }, y: 47.4 });
   for (const g of [
-    { id: 'g2-6-25', name: 'Sling girder 2 kaki · 6 m · 25 t/kaki', kind: 'bridle2' as const, legLen: 6, wll: 25000, kg: 420 },
+    { id: 'g2-14-25', name: 'Sling 2 kaki · 14 m · 25 t/kaki (girder, JPO, jib)', kind: 'bridle2' as const, legLen: 14, wll: 25000, kg: 700 },
   ])
     if (!RIGGING.some((r) => r.id === g.id)) RIGGING.push(g);
   LOADS.splice(0, LOADS.length, ...JOBS.flatMap((j) => j.loads));

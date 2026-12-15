@@ -13,6 +13,7 @@ import { initConvoy, stepConvoy } from './sim/convoy';
 import * as kilang from './sim/kilang';
 import { initKilang, stepKilang } from './sim/kilang';
 import { CITY, KILANG, PUSAT, SIO } from './sim/map';
+import * as sioMod from './sim/sio';
 import { newExam, stepSio } from './sim/sio';
 import * as jobs from './sim/jobs';
 import { initJobs, stepJobs } from './sim/jobs';
@@ -24,7 +25,7 @@ if (CITY) initConvoy(cr);
 if (KILANG) initKilang(cr);
 if (PUSAT) initJobs();
 if (SIO) newExam();
-if (import.meta.env.DEV) Object.assign(globalThis, { cr, sim, convoy, kilang, jobs });
+if (import.meta.env.DEV) Object.assign(globalThis, { cr, sim, convoy, kilang, jobs, sioMod });
 
 export type CamMode = 'orbit' | 'cab' | 'hook' | 'rigger' | 'top';
 export type Mode = 'drive' | 'crane';

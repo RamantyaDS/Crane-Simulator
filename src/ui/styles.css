@@ -1369,6 +1369,11 @@ button.on {
   margin: 8px 0;
 }
 .sio-card a.big {
+  color: #fff;
+  background: #1f8a4c;
+  padding: 10px;
+  border-radius: 10px;
+  margin-bottom: 8px;
   display: block;
   text-align: center;
   text-decoration: none;
